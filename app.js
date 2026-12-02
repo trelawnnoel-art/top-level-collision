@@ -62,7 +62,7 @@ function route(){
   let h=location.hash.slice(1);const sec=['reviews','insurance'].includes(h)?h:null,toReviews=h==='reviews';if(sec||!PAGES.includes(h))h='home';
   if(typeof Intro!=='undefined'&&Intro.on&&h!=='home')Intro.skip();
   $$('[data-page]').forEach(el=>el.hidden=!el.dataset.page.split(' ').includes(h));
-  $$('[data-nav]').forEach(a=>a.dataset.nav===(toReviews?'reviews':h)?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  $$('[data-nav]').forEach(a=>a.dataset.nav===(sec||h)?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   closeMenu();setMeta(h);track('page_view',{page_title:document.title,page_location:location.href});if(h==='owner')window.TLCOwner?.render();
   if(sec)requestAnimationFrame(()=>requestAnimationFrame(()=>{const y=$('#'+sec).getBoundingClientRect().top+scrollY-70;scrollTo({top:y,behavior:'instant'})}));else scrollTo({top:0,behavior:'instant'});
   dispatchEvent(new Event('resize'));
