@@ -1,16 +1,13 @@
-# Netlify: plain static site, no build step. Security headers come from _headers.
+# Netlify settings for Top Level Collision.
+# public/            = the website visitors see (no build step, files served as-is)
+# netlify/functions/ = small server programs at /api/... (plate lookup, leads, stats, photo check)
+# Keys and passcodes live in Netlify > Project configuration > Environment variables, never in these files.
 [build]
-  publish = "."
-  command = ""
+  publish = "public"
+  command = "npm install --omit=dev --no-audit --no-fund"
 
-# The photo check server function is written for Cloudflare Pages; keep it off the public Netlify site.
-[[redirects]]
-  from = "/functions/*"
-  to = "/404.html"
-  status = 404
-  force = true
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
 
-[[redirects]]
-  from = "/*"
-  to = "/404.html"
-  status = 404
+# Unknown addresses get public/404.html automatically.

@@ -36,11 +36,13 @@ function loadGA(){
   track('page_view',{page_title:document.title,page_location:location.href});
 }
 function track(name,params){if(gaOn&&window.gtag)gtag('event',name,params||{})}
+/* the shop's own stats: car type and damage picks only, never names, phones, plates or VINs */
+function logData(ev){if(!CONFIG.DATA_API)return;try{const b=new Blob([JSON.stringify(ev)],{type:'application/json'});if(!(navigator.sendBeacon&&navigator.sendBeacon(CONFIG.DATA_API+'/track',b)))fetch(CONFIG.DATA_API+'/track',{method:'POST',body:b,keepalive:true}).catch(()=>{})}catch(e){}}
 if(CONFIG.GA_ID){const c=store.get('tlcConsent');if(c==='yes')loadGA();else if(c!=='no')$('#consent').hidden=false}
 $('#cYes').addEventListener('click',()=>{store.set('tlcConsent','yes');$('#consent').hidden=true;loadGA()});
 $('#cNo').addEventListener('click',()=>{store.set('tlcConsent','no');$('#consent').hidden=true});
-document.addEventListener('click',e=>{const a=e.target.closest('a[href^="tel:"]');if(a)track('click_call',{link_text:a.textContent.trim().slice(0,40)});
-  const d=e.target.closest('a[href*="google.com/maps"]');if(d)track('click_directions')});
+document.addEventListener('click',e=>{const a=e.target.closest('a[href^="tel:"]');if(a){track('click_call',{link_text:a.textContent.trim().slice(0,40)});logData({t:'call'})}
+  const d=e.target.closest('a[href*="google.com/maps"]');if(d){track('click_directions');logData({t:'directions'})}});
 
 /* "Is my insurance accepted?" (the shop takes every insurer) */
 $('#insQ').addEventListener('submit',e=>{e.preventDefault();const v=$('#insIn').value.trim().slice(0,40),o=$('#insA');
@@ -106,6 +108,11 @@ $('#est').addEventListener('submit',async e=>{
     for(let i=0;i<pics.length;i++){let b=pics[i];try{b=await Snap.prep(pics[i])}catch(_){if(b.size>3.5*1024*1024)continue}fd.append('photo'+(i+1),b,`damage-${i+1}.jpg`)}
     const netlify=CONFIG.FORM_ENDPOINT==='netlify';
     const r=await fetch(netlify?'/':CONFIG.FORM_ENDPOINT,{method:'POST',body:fd,headers:netlify?{}:{Accept:'application/json'}});if(!r.ok)throw 0;
+    if(CONFIG.DATA_API){const v=VS.veh.sample?{}:VS.veh,qt=quoteLines();
+      fetch(CONFIG.DATA_API+'/lead',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({
+        name:fd.get('name'),phone:fd.get('phone'),vehicle:fd.get('vehicle'),service:fd.get('service'),insurance:fd.get('insurance'),message:fd.get('message'),website:fd.get('website'),
+        damage_check:fd.get('damage_check'),veh:{year:v.year,make:v.make,model:v.model,trim:v.trim,vin:v.vin},quote:qt,
+        est:{lo:qt.reduce((s,q)=>s+q.lo,0),hi:qt.reduce((s,q)=>s+q.hi,0)},photos:pics.length,src:VS.leadSrc||'form'})}).catch(()=>{})}
     store.set('tlcSent',String(Date.now()));track('generate_lead',{method:'estimate_form'});f.reset();photoCheck();done('Sent. We’ll call you within one business day, usually much sooner.')}
   catch(_){err.textContent='That didn’t go through. Please try again, or call us at 929-405-1111.';err.hidden=false}
   finally{btn.disabled=false;btn.textContent='Request my estimate'}
@@ -378,13 +385,27 @@ const onLoad=g=>{
   car.traverse(o=>{
     if(o.name==='License Plate'||o.name==='InteriorSteeringEmblem')o.visible=false;
     if(o.isMesh){o.castShadow=true;const m=o.material;if(!m)return;
-      if(m.name==='Paint 1 Carmine'){paint=m;m.color.set('#6a0812');tunePaint(m)}
+      if(m.name==='Paint 1 Carmine'){paint=m;m.color.set('#cf4a00');tunePaint(m)}
       if(m.name==='Paint 2 Carmine')tunePaint(m);
       if(m.name==='Headlight')head=m;if(m.name==='Brakelight')tail=m;}
   });
   const box=new THREE.Box3().setFromObject(car),sz=box.getSize(new THREE.Vector3());
   const s=4.4/Math.max(sz.x,sz.z);car.scale.multiplyScalar(s);
   box.setFromObject(car);const c=box.getCenter(new THREE.Vector3());car.position.sub(new THREE.Vector3(c.x,box.min.y,c.z));
+  /* supercar stance: the body sits lower over the wheels, the wheels sit a touch wider,
+     blacked-out rims and bright calipers. Only moves whole parts, so nothing gets stretched. */
+  car.updateMatrixWorld(true);
+  {const bx=new THREE.Box3().setFromObject(car),sz=bx.getSize(new THREE.Vector3()),mid=bx.getCenter(new THREE.Vector3());
+    const sv=sz.x>=sz.z?new THREE.Vector3(0,0,1):new THREE.Vector3(1,0,0),drop=sz.y*.04,wide=Math.min(sz.x,sz.z)*.02,whl=[];
+    car.traverse(o=>{if(/^Wheel(Front|Rear)[LR]$/.test(o.name))whl.push(o)});
+    const pos=whl.map(o=>o.getWorldPosition(new THREE.Vector3()));
+    car.position.y-=drop;car.updateMatrixWorld(true);
+    whl.forEach((o,i)=>{const sg=Math.sign(pos[i].clone().sub(mid).dot(sv))||1;
+      o.position.copy(o.parent.worldToLocal(pos[i].clone().add(sv.clone().multiplyScalar(wide*sg)))) });
+    car.traverse(o=>{if(!o.isMesh||!o.material)return;const n=o.material.name;
+      if(n==='Rim1'||n==='Rim2'){o.material=o.material.clone();o.material.color.set(n==='Rim1'?'#0d0e10':'#1a1b1e');o.material.metalness=.85;o.material.roughness=.28}
+      if(n==='Brake'){o.material=o.material.clone();o.material.color.set('#e5a100');o.material.roughness=.4}});
+    car.updateMatrixWorld(true);}
   scene.add(car);car.userData.x0=car.position.x;car.userData.z0=car.position.z;car.updateMatrixWorld(true);
   rest=new THREE.Box3().setFromObject(car);const s2=rest.getSize(new THREE.Vector3());ctr.set(0,s2.y*.42,0);
   const lenX=s2.x>=s2.z;fwd.set(lenX?1:0,0,lenX?0:1);side.set(lenX?0:1,0,lenX?1:0);len=Math.max(s2.x,s2.z);
@@ -546,6 +567,8 @@ const DMG=['Scratch','Dent','Crack or broken','Paint damage','Missing piece'],SE
 const PAINTS=[['Black','#0b0c0e','#15161a'],['White','#e6e4df','#efede8'],['Silver','#a9adb2','#c4c7cb'],['Gray','#3f4349','#5a5f66'],['Red','#6a0812','#a8101d'],['Blue','#0f2c63','#1d4690'],['Green','#16352a','#24503f'],['Beige','#a99877','#c7b692']];
 const VS={veh:{...SAMPLES[0],sample:true},sel:null,dmg:'Dent',sev:'Moderate',quote:{}};
 
+/* the 3D quote as data, for the saved lead */
+function quoteLines(){return Object.keys(VS.quote).map(id=>{const p=PARTS.find(x=>x.id===id),q=VS.quote[id],[lo,hi]=estimate(p,q.dmg,q.sev);return{part:id,dmg:q.dmg,sev:q.sev,lo,hi}})}
 function estimate(p,dmg,sev){
   const[a,b,c,d]=p.pr;let lo,hi;
   if(sev==='Minor'){lo=a;hi=a+(b-a)*.45;if(dmg==='Scratch'){lo*=.6;hi*=.7}}
@@ -594,7 +617,7 @@ $('#paints').innerHTML=PAINTS.map(([n,c,s],i)=>`<button type="button" style="--c
 $('#pchips').innerHTML=PARTS.map(p=>`<button type="button" data-id="${p.id}" aria-pressed="false">${esc(p.name)}</button>`).join('');
 $('#dmg').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;VS.dmg=b.dataset.d;if(VS.quote[VS.sel])VS.quote[VS.sel].dmg=VS.dmg;renderSheet();renderQuote()});
 $('#sev').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;VS.sev=b.dataset.s;if(VS.quote[VS.sel])VS.quote[VS.sel].sev=VS.sev;renderSheet();renderQuote()});
-$('#addQ').addEventListener('click',()=>{if(!VS.sel)return;track('add_to_quote',{part:VS.sel,severity:VS.sev});const had=!!VS.quote[VS.sel];VS.quote[VS.sel]={dmg:VS.dmg,sev:VS.sev};renderSheet();renderQuote();toast(had?'Quote updated':PARTS.find(p=>p.id===VS.sel).name+' added to your quote')});
+$('#addQ').addEventListener('click',()=>{if(!VS.sel)return;track('add_to_quote',{part:VS.sel,severity:VS.sev});logData({t:'part',part:VS.sel,dmg:VS.dmg,sev:VS.sev});const had=!!VS.quote[VS.sel];VS.quote[VS.sel]={dmg:VS.dmg,sev:VS.sev};renderSheet();renderQuote();toast(had?'Quote updated':PARTS.find(p=>p.id===VS.sel).name+' added to your quote')});
 $('#rmQ').addEventListener('click',()=>{delete VS.quote[VS.sel];renderSheet();renderQuote()});
 $('#qList').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;delete VS.quote[b.dataset.rm];renderSheet();renderQuote()});
 $('#qClear').addEventListener('click',()=>{VS.quote={};renderSheet();renderQuote()});
@@ -602,7 +625,7 @@ $('#qSend').addEventListener('click',()=>{
   const lines=Object.keys(VS.quote).map(id=>{const p=PARTS.find(x=>x.id===id),q=VS.quote[id];return`- ${p.name}: ${q.dmg.toLowerCase()}, ${q.sev.toLowerCase()}`});
   $('#e-car').value=carLabel()+(VS.veh.vin&&!VS.veh.sample?` (VIN ${VS.veh.vin})`:'');$('#e-svc').value='Collision repair';
   $('#e-msg').value='Damage I marked in 3D:\n'+lines.join('\n')+'\nBallpark from the site: '+$('#qSum').textContent;
-  track('send_quote',{parts:lines.length});location.hash='#contact';toast('Your damage list is in the estimate form. Add your name and phone.');
+  track('send_quote',{parts:lines.length});const qt=quoteLines();logData({t:'quote',n:qt.length,lo:qt.reduce((s,q)=>s+q.lo,0),hi:qt.reduce((s,q)=>s+q.hi,0)});VS.leadSrc='quote';location.hash='#contact';toast('Your damage list is in the estimate form. Add your name and phone.');
 });
 $$('#lookup .seg button').forEach(b=>b.addEventListener('click',()=>{$$('#lookup .seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#fVin').hidden=b.dataset.lk!=='vin';$('#fPlate').hidden=b.dataset.lk!=='plate';$('#fYmm').hidden=b.dataset.lk!=='ymm'}));
 /* ---------- find your car by year, make, model and trim (no VIN needed) ----------
@@ -679,6 +702,7 @@ async function liveModels(make,year){ /* national database on the live site; the
     const veh={year:+Y.value,make:Mk.value,model,trim:Tr.value&&Tr.value!==NOTRIM?Tr.value:'',body:key?BODY[CARS[Mk.value][key][0]]:'',ymm:true};
     View.scan(true,'Building your '+veh.year+' '+veh.make+' '+veh.model+'…');
     setTimeout(()=>{VS.veh=veh;renderVehicle();View.scan(false);View.reveal()},R?0:900);track('ymm_lookup',{make:veh.make,model:veh.model});
+    logData({t:'ymm',y:veh.year,mk:veh.make,md:veh.model,tr:veh.trim,body:veh.body});
   });
   $('#noVin').addEventListener('click',()=>$('#lookup .seg [data-lk="ymm"]').click());
 }
@@ -692,13 +716,26 @@ $('#fVin').addEventListener('submit',async e=>{
   const sm=SAMPLES.find(s=>s.vin===d.vin),live=sm?null:await nhtsa(d.vin);
   const veh={vin:d.vin,year:(live&&live.year)||d.year,make:(live&&live.make)||d.make||'Unknown make',model:(live&&live.model)||(sm&&sm.model)||'',body:(live&&live.body)||(sm&&sm.body)||'',trim:live&&live.trim,country:d.country,valid:d.valid,sample:!!sm,noModel:!live&&!sm};
   setTimeout(()=>{VS.veh=veh;renderVehicle();View.scan(false);View.reveal()},R?0:900);track('vin_lookup',{sample:!!sm,make:veh.make});
+  if(!sm&&live)logData({t:'vin',y:veh.year,mk:veh.make,md:veh.model,tr:veh.trim,body:veh.body});
 });
-$('#fPlate').addEventListener('submit',e=>{
-  e.preventDefault();const pl=$('#plate').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
-  if(pl.length<2){$('#plErr').textContent='Enter the letters and numbers on your plate.';$('#plErr').hidden=false;return}
-  $('#plErr').hidden=true;View.scan(true,'Looking up '+$('#pstate').value+' '+pl+'…');
-  setTimeout(()=>{VS.veh={...SAMPLES[0],sample:true,plate:pl};renderVehicle();View.scan(false);View.reveal();
-    toast('Plate lookup connects to a vehicle data service on the live site. Showing a sample car here.')},R?0:900);
+$('#fPlate').addEventListener('submit',async e=>{
+  e.preventDefault();const pl=$('#plate').value.toUpperCase().replace(/[^A-Z0-9]/g,''),st=$('#pstate').value,err=$('#plErr'),btn=e.currentTarget.querySelector('button');
+  const fail=(m,toYmm)=>{err.textContent=m;err.hidden=false;View.scan(false);if(toYmm)setTimeout(()=>$('#lookup .seg [data-lk="ymm"]').click(),1600)};
+  if(pl.length<2||pl.length>8){fail('Enter the letters and numbers on your plate.');return}
+  err.hidden=true;
+  if(!CONFIG.DATA_API){fail('Plate lookup is switched on at the live site. Here, use your VIN or pick your make and model.',true);return}
+  View.scan(true,'Looking up '+st+' '+pl+'…');btn.disabled=true;
+  try{
+    const r=await fetch(`${CONFIG.DATA_API}/plate?state=${encodeURIComponent(st)}&plate=${encodeURIComponent(pl)}`,{headers:{Accept:'application/json'}});
+    if(r.status===404){fail('We couldn’t find that plate. Check the letters and state, or use your VIN or make and model.');return}
+    if(r.status===503){fail('Plate lookup is coming soon. Use your VIN, or pick your make and model.',true);return}
+    if(r.status===429){fail('Lots of plate lookups right now. Use your VIN or make and model instead.',true);return}
+    if(!r.ok)throw 0;
+    const v=await r.json();
+    const veh={vin:v.vin,year:v.year,make:v.make||'Your car',model:v.model||'',trim:v.trim||'',body:v.body||'',plate:st+' '+pl,valid:true,sample:false,noModel:!v.model};
+    setTimeout(()=>{VS.veh=veh;renderVehicle();View.scan(false);View.reveal()},R?0:600);track('plate_lookup',{make:veh.make});
+  }catch(_){fail('Plate lookup didn’t go through. Try again, or use your VIN or make and model.')}
+  finally{btn.disabled=false}
 });
 
 /* ============================================================
@@ -753,7 +790,7 @@ const Snap=(()=>{
   async function run(blobs,signal){
     if(CONFIG.AI_ENDPOINT){
       const r=await fetch(CONFIG.AI_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},signal,body:JSON.stringify({images:await Promise.all(blobs.map(async b=>({type:'image/jpeg',data:await b64(b)})))})});
-      if(r.status===429)throw{code:'rate_limited'};if(!r.ok)throw{code:'upstream_error'};return await r.json();
+      if(r.status===429)throw{code:'rate_limited'};if(r.status===503)throw{code:'off'};if(!r.ok)throw{code:'upstream_error'};return await r.json();
     }
     const s=await sampleP;if(!s)throw{code:'off'};
     return await s.json(ASSESS_PROMPT,{images:blobs,signal});
@@ -800,7 +837,7 @@ const Snap=(()=>{
     try{const dt=new DataTransfer();files.slice(0,6).forEach((f,i)=>dt.items.add(new File([f.blob],`damage-${i+1}.jpg`,{type:'image/jpeg'})));$('#e-photos').files=dt.files;photoCheck()}catch(e){}
     $('#e-car').value=carLabel()==='Your car'||VS.veh.sample?(r.vehicle||''):carLabel();$('#e-svc').value='Collision repair';
     $('#e-msg').value='Photo check rated it: '+r.overall+' damage\n'+r.damages.map(d=>`- ${PARTS.find(p=>p.id===d.part).name}: ${d.damage.toLowerCase()}, ${d.severity.toLowerCase()}`).join('\n')+'\nSample estimate from the site: '+$('#snRes .sntot b').textContent;
-    const dm=$('#e-dmg');if(dm)dm.value=r.overall+' damage: '+r.damages.map(d=>PARTS.find(p=>p.id===d.part).name+' ('+d.severity.toLowerCase()+')').join(', ');track('photo_check_send',{});location.hash='#contact';toast('Your photos and damage list are in the estimate form. Add your name and phone.');
+    VS.leadSrc='photo';const dm=$('#e-dmg');if(dm)dm.value=r.overall+' damage: '+r.damages.map(d=>PARTS.find(p=>p.id===d.part).name+' ('+d.severity.toLowerCase()+')').join(', ');track('photo_check_send',{});location.hash='#contact';toast('Your photos and damage list are in the estimate form. Add your name and phone.');
   }
   function init(){
     thumbs();

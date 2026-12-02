@@ -1,5 +1,6 @@
 .DS_Store
+.dev.vars
+.env
+.netlify/
 Thumbs.db
 node_modules/
-.env
-.dev.vars

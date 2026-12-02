@@ -6,7 +6,8 @@ const CONFIG={
   GA_ID:'',          // Google Analytics 4 measurement ID, e.g. 'G-AB12CD34EF'
   LOOKER_URL:'',     // Looker Studio "embed report" link for the owner dashboard
   FORM_ENDPOINT:'netlify',   // 'netlify' = Netlify Forms emails each request to the shop (set the email in Netlify > Forms > notifications). Or a Formspree address.
-  AI_ENDPOINT:''      // photo damage check. Set to '/api/assess' after adding the AI key (see README)
+  AI_ENDPOINT:'/api/assess',   // photo damage check (turns on once ANTHROPIC_API_KEY is set in Netlify)
+  DATA_API:'/api'        // plate lookup, saved leads and lookup stats (Netlify functions). '' turns them off.
 };
 
 /* Each page's Google title (t) and description (d). */

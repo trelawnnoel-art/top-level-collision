@@ -1,0 +1,10 @@
+{
+  "name": "top-level-collision",
+  "private": true,
+  "description": "Top Level Collision website (Queens Village, NY) - built by TREMAX Digital Enterprise",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@netlify/blobs": "11.1.9"
+  }
+}
