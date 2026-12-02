@@ -46,11 +46,16 @@ document.addEventListener('click',e=>{const a=e.target.closest('a[href^="tel:"]'
 $('#insQ').addEventListener('submit',e=>{e.preventDefault();const v=$('#insIn').value.trim().slice(0,40),o=$('#insA');
   o.textContent=v?`Yes, we work with ${v}. Bring your claim number, or call 929-405-1111 and we’ll start the claim with you.`:'Yes. We work with every insurance company. Type yours to check.';o.hidden=false;track('insurance_check',{})});
 
+/* phone: dock each story card just above the bottom of the screen, so the car stays in view above it */
+{const dock=()=>{const ph=innerWidth<=760;$$('#story .card').forEach(c=>{if(ph)c.style.setProperty('--dock',Math.max(76,innerHeight-c.offsetHeight-14)+'px');else c.style.removeProperty('--dock')})};
+  addEventListener('resize',dock);addEventListener('load',dock);dock();}
+
 /* light / dark switch */
 {const mb=$('#modeBtn'),tc=$('meta[name=theme-color]');
   const set=m=>{if(m==='light')document.documentElement.dataset.mode='light';else delete document.documentElement.dataset.mode;
-    mb.setAttribute('aria-label',m==='light'?'Switch to dark mode':'Switch to light mode');if(tc)tc.content=m==='light'?'#f3f1ed':'#0b0b0c';dispatchEvent(new Event('tlcmode'))};
+    mb.setAttribute('aria-label',m==='light'?'Switch to dark mode':'Switch to light mode');const mt=$('#modeTxt');if(mt)mt.textContent=m==='light'?'Dark mode':'Light mode';if(tc)tc.content=m==='light'?'#f3f1ed':'#0b0b0c';dispatchEvent(new Event('tlcmode'))};
   set(document.documentElement.dataset.mode||'dark');
+  $('#modeBtn2').addEventListener('click',()=>mb.click());
   mb.addEventListener('click',()=>{const m=document.documentElement.dataset.mode==='light'?'dark':'light';set(m);store.set('tlcMode',m);track('theme_switch',{mode:m})});}
 
 /* pages: each menu item opens its own page */
@@ -95,7 +100,12 @@ $('#est').addEventListener('submit',async e=>{
   const last=+store.get('tlcSent')||0;if(Date.now()-last<60000){done('We already have your request. We’ll call you shortly, or call us at 929-405-1111.');return}
   if(!CONFIG.FORM_ENDPOINT){done('Got it. This is a preview, so nothing was sent. On the live site this goes straight to the shop.');track('generate_lead',{method:'estimate_form',preview:true});return}
   btn.disabled=true;btn.textContent='Sending…';
-  try{const r=await fetch(CONFIG.FORM_ENDPOINT,{method:'POST',body:new FormData(f),headers:{Accept:'application/json'}});if(!r.ok)throw 0;
+  try{
+    /* photos are shrunk on the phone first (faster to send, no location data, fits the form service's size limit) */
+    const fd=new FormData(f),pics=[...$('#e-photos').files].slice(0,MAXF);fd.delete('photos');for(let i=1;i<=6;i++)fd.delete('photo'+i);
+    for(let i=0;i<pics.length;i++){let b=pics[i];try{b=await Snap.prep(pics[i])}catch(_){if(b.size>3.5*1024*1024)continue}fd.append('photo'+(i+1),b,`damage-${i+1}.jpg`)}
+    const netlify=CONFIG.FORM_ENDPOINT==='netlify';
+    const r=await fetch(netlify?'/':CONFIG.FORM_ENDPOINT,{method:'POST',body:fd,headers:netlify?{}:{Accept:'application/json'}});if(!r.ok)throw 0;
     store.set('tlcSent',String(Date.now()));track('generate_lead',{method:'estimate_form'});f.reset();photoCheck();done('Sent. We’ll call you within one business day, usually much sooner.')}
   catch(_){err.textContent='That didn’t go through. Please try again, or call us at 929-405-1111.';err.hidden=false}
   finally{btn.disabled=false;btn.textContent='Request my estimate'}
@@ -790,7 +800,7 @@ const Snap=(()=>{
     try{const dt=new DataTransfer();files.slice(0,6).forEach((f,i)=>dt.items.add(new File([f.blob],`damage-${i+1}.jpg`,{type:'image/jpeg'})));$('#e-photos').files=dt.files;photoCheck()}catch(e){}
     $('#e-car').value=carLabel()==='Your car'||VS.veh.sample?(r.vehicle||''):carLabel();$('#e-svc').value='Collision repair';
     $('#e-msg').value='Photo check rated it: '+r.overall+' damage\n'+r.damages.map(d=>`- ${PARTS.find(p=>p.id===d.part).name}: ${d.damage.toLowerCase()}, ${d.severity.toLowerCase()}`).join('\n')+'\nSample estimate from the site: '+$('#snRes .sntot b').textContent;
-    track('photo_check_send',{});location.hash='#contact';toast('Your photos and damage list are in the estimate form. Add your name and phone.');
+    const dm=$('#e-dmg');if(dm)dm.value=r.overall+' damage: '+r.damages.map(d=>PARTS.find(p=>p.id===d.part).name+' ('+d.severity.toLowerCase()+')').join(', ');track('photo_check_send',{});location.hash='#contact';toast('Your photos and damage list are in the estimate form. Add your name and phone.');
   }
   function init(){
     thumbs();
@@ -806,7 +816,7 @@ const Snap=(()=>{
       finally{busy=null;go.disabled=!files.length;$('#snWork').hidden=true}
     });
   }
-  return{init};
+  return{init,prep};
 })();
 Snap.init();
 

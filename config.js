@@ -5,7 +5,7 @@ const CONFIG={
   SITE_URL:'https://toplevelcollision.com/', // the live domain
   GA_ID:'',          // Google Analytics 4 measurement ID, e.g. 'G-AB12CD34EF'
   LOOKER_URL:'',     // Looker Studio "embed report" link for the owner dashboard
-  FORM_ENDPOINT:'',   // form service address, e.g. 'https://formspree.io/f/abcdwxyz'
+  FORM_ENDPOINT:'netlify',   // 'netlify' = Netlify Forms emails each request to the shop (set the email in Netlify > Forms > notifications). Or a Formspree address.
   AI_ENDPOINT:''      // photo damage check. Set to '/api/assess' after adding the AI key (see README)
 };
 
