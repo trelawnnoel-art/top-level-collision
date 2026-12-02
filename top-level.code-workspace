@@ -1,0 +1,19 @@
+{
+	"folders": [
+		{
+			"name": "Top Level Collision",
+			"path": "."
+		}
+	],
+	"settings": {
+		"liveServer.settings.port": 5500,
+		"search.exclude": { "**/car.json": true },
+		"github.copilot.chat.codeGeneration.useInstructionFiles": true,
+		"github.copilot.chat.codeGeneration.instructions": [
+			{ "file": "COPILOT-NOTES.md" }
+		]
+	},
+	"extensions": {
+		"recommendations": ["ritwickdey.liveserver", "github.copilot", "github.copilot-chat"]
+	}
+}
