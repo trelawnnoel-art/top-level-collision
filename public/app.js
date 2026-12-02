@@ -432,6 +432,13 @@ const onLoad=g=>{
     const home=side.clone().multiplyScalar(sd*widthW*1.4).addScaledVector(fwd,-len*.18);
     const ao=floor.userData.ao.clone();ao.visible=false;scene.add(ao);c.visible=false;scene.add(c);lot.push({c,ao,home,w:wheelsOf(c),last:0});
   });
+  /* warm-up: build every shader and upload every texture now, while the title is still on screen,
+     so the first frame of the drive doesn't stall (on phones that stall used to skip the drive and jump to the crash) */
+  if(Intro.on||vis)try{renderer.compile(scene,cam);scene.traverse(o=>{const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];ms.forEach(m=>{for(const k in m){const t=m[k];if(t&&t.isTexture)renderer.initTexture(t)}})});
+    /* plus one practice draw of the parked car, clipped to a single pixel so nobody sees it: this also builds the
+       shadow pass and everything else that only happens on a real draw (the frame loop resets car.visible) */
+    size();cam.position.copy(ctr).add(new THREE.Vector3(len*1.6,len*.5,len*1.6));cam.lookAt(ctr);car.visible=true;
+    renderer.setScissorTest(true);renderer.setScissor(0,0,1,1);renderer.render(scene,cam);renderer.setScissorTest(false)}catch(e){renderer.setScissorTest(false)}
   mainWheels=wheelsOf(car);tLoad=performance.now();
   load.classList.add('done');size();
   if(Intro.on)setTimeout(()=>{if(Intro.ready())driveStart=performance.now()},Math.max(0,1100-(performance.now()-bootT)));
@@ -463,13 +470,14 @@ function carRect(off){ /* the car's box on screen, for the crash */
   pv.copy(ctr).addScaledVector(fwd,len*.5).add(off).project(cam);
   return{x0,y0,x1,y1,fx:cr.left+(pv.x+1)/2*cr.width,fy:cr.top+(1-pv.y)/2*cr.height};
 }
-let lastP=-1,lastR=0;
+let lastP=-1,lastR=0,lastF=0,driveClock=0,lastDS=null;
 function frame(now){
   if(car){
     const p=prog();
     /* phones: while the page sits still, the slow idle sway draws at 30 fps instead of 60, which saves battery and heat */
     if(SMALL&&p===lastP&&!Intro.on&&now-tLoad>2600&&now-lastR<30){if(vis)requestAnimationFrame(frame);return}
     lastP=p;lastR=now;
+    const fdt=Math.min(50,now-(lastF||now));lastF=now; /* frame step, capped so one slow frame can't skip the drive */
     const i=Math.min(K.length-2,Math.floor(p)),f=sm(Math.min(1,p-i)),A=K[i],B=K[i+1];
     for(const k in A)cur[k]=lr(A[k],B[k],f);
     rail.forEach((r,j)=>r.classList.toggle('on',Math.round(p)===j));
@@ -486,7 +494,8 @@ function frame(now){
     if(driveMode==='soft'){const k=R?1:Math.min(1,(now-tLoad)/2200);dr=Math.pow(1-k,3)*len*2.6}
     else if(driveMode==='intro'){
       if(driveStart===null)dr=len*3.6;
-      else{const t=(now-driveStart)/1000,D=1.15;
+      else{if(driveStart!==lastDS){lastDS=driveStart;driveClock=0}else driveClock+=fdt;
+        const t=driveClock/1000,D=1.15;
         if(t<D){dr=len*3.6*(1-Math.pow(t/D,1.7))}
         else{const z=t-D;dr=-len*.05*Math.exp(-z*5)*Math.sin(z*17);
           if(!crashed){crashed=true;cam.updateMatrixWorld();const off=pv.set(0,0,0).clone();Intro.crash(carRect(off),lastRect?lastRect.vel:{x:-900,y:0})}}}
@@ -997,11 +1006,20 @@ const View=(()=>{
     PARTS.filter(p=>p.at).forEach(p=>{const t=PARTS.find(x=>x.id===p.at);if(t&&t.anchors&&t.anchors[0]){const q=t.anchors[0].p.clone();q.addScaledVector(F,len*.05);p.anchors=[{p:q,d:UP.clone()}];if(!p.boxes.length)p.boxes=t.boxes}});
     hsl.innerHTML=PARTS.filter(p=>p.anchors&&p.anchors.length).map(p=>`<button class="hs hid" data-id="${p.id}" aria-label="${esc(p.name)}"><i></i><span>${esc(p.short||p.name)}</span></button>`).join('');
     $('#vload').remove();ready=true;size2();idle=true;loop();reveal();
+    warmGhost();
   }
   function size2(){if(!r2)return;const w=box.clientWidth,h=box.clientHeight;if(w!==size2.w||h!==size2.h){size2.w=w;size2.h=h;r2.setSize(w,h,false)}cam.aspect=w/h;cam.updateProjectionMatrix();dist=len*(cam.aspect<1.4?1.95:2.25)*Math.max(1,1.15/cam.aspect)*(inside?.82:1);dirty=true}
   /* Inside: the body turns see-through so the cabin shows, and the camera looks down into it */
+  /* Inside, the body panels swap to two shared "ghost" materials (paint and glass) instead of turning every panel's
+     own material see-through. Changing see-through-ness forces a new shader per material, and building dozens of
+     those on the first tap froze phones for seconds; the two ghosts are tiny and built while the car loads. */
+  const ghost={p:new THREE.MeshStandardMaterial({color:0xdfe3ea,metalness:.2,roughness:.25,transparent:true,opacity:.07,depthWrite:false}),
+    g:new THREE.MeshStandardMaterial({color:0xdfe3ea,metalness:0,roughness:.05,transparent:true,opacity:.035,depthWrite:false})};
+  function flip(o,on){if(!o.userData.op)return;if(on){if(!o.userData.real)o.userData.real=o.material;o.material=/Glass|Window/i.test(o.userData.real.name)?ghost.g:ghost.p}else if(o.userData.real)o.material=o.userData.real}
+  function warmGhost(){try{const ws=new THREE.Scene(),g=new THREE.BoxGeometry();addLights(ws,len);ws.environment=sc.environment;
+    [ghost.p,ghost.g].forEach(m=>{const p=new THREE.Mesh(g,m);p.castShadow=p.receiveShadow=true;ws.add(p)});r2.compile(ws,cam);g.dispose()}catch(e){}}
   function setMode(on,fly=true){if(on===inside||!ready)return;inside=on;
-    meshes.forEach(o=>{const m=o.material,op=o.userData.op;if(!op)return;if(on){m.transparent=true;m.opacity=/Glass|Window/i.test(m.name)?.03:.06;m.depthWrite=false}else{m.transparent=op.t;m.opacity=op.o;m.depthWrite=op.d}m.needsUpdate=true});
+    meshes.forEach(o=>flip(o,on));
     $$('#vmode button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.m==='in')===on));box.classList.toggle('inside',on);
     size2();if(fly)tw={a0:az,a1:az,e0:el,e1:on?1.08:.2,t0:performance.now(),dur:R?1:700};hover=null;setHL();idle=false}
   function setHL(){for(let i=0;i<8;i++)HL.uOn.value[i]=0;let k=0;
