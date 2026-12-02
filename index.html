@@ -391,6 +391,30 @@ html[data-mode=light] .chip.s1{color:#1d7f4b}html[data-mode=light] .chip.s2{colo
 .sntot{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding:14px 0}.sntot b{font-size:22px;font-variant-numeric:tabular-nums}
 .snacts{display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 12px}
 @media(max-width:860px){.snap{grid-template-columns:1fr;padding:20px;gap:20px}.snhead{flex-direction:column;align-items:flex-start}.snacts .btn{flex:1 1 100%;text-align:center}}
+
+/* insurance */
+.ins{overflow:hidden}
+.insw{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:48px;align-items:center}
+.ins h2{font-size:clamp(34px,4.6vw,56px);line-height:1.02;letter-spacing:-.025em;margin:8px 0 14px}
+.ins h2 em{font-style:normal;color:var(--red)}
+.insl>p{color:var(--muted);font-size:17px;margin:0 0 22px;max-width:46ch}
+.insk{list-style:none;padding:0;margin:0 0 24px;display:grid;gap:12px}
+.insk li{display:grid;grid-template-columns:22px 1fr;column-gap:10px;font-size:15px;color:var(--muted)}
+.insk li::before{content:"";grid-row:span 2;width:20px;height:20px;margin-top:1px;border-radius:50%;background:var(--red) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.5 10.5l3 3 6-7' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat}
+.insk b{color:var(--ink);font-weight:600}
+.insq label{display:block;font-size:14px;font-weight:600;margin-bottom:8px}
+.insq div{display:flex;gap:8px}.insq input{flex:1;min-width:0}.insq .btn{flex:none}
+.insa{margin:10px 0 0;font-size:15px;display:flex;gap:8px;align-items:flex-start}.insa::before{content:"✓";color:#2f9e62;font-weight:800}
+.insr{position:relative;display:grid;grid-template-columns:minmax(0,1fr);overflow:hidden;gap:14px;padding:8px 0;-webkit-mask:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
+.mq{display:flex;width:max-content;animation:mq 46s linear infinite}.mq.back{animation-direction:reverse;animation-duration:52s}
+.insr:hover .mq{animation-play-state:paused}
+.mqt{display:flex;gap:12px;list-style:none;margin:0;padding:0 12px 0 0}
+.mqt li{display:flex;align-items:center;gap:12px;white-space:nowrap;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:10px 22px 10px 10px;font-weight:600;font-size:17px;letter-spacing:-.01em}
+.mqt i{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);font-style:normal;font-size:13px;font-weight:800;color:var(--muted);letter-spacing:.02em}
+@keyframes mq{to{transform:translateX(-50%)}}
+.insn{text-align:center;color:var(--muted);margin:8px 0 0;font-size:15px}.insn b{color:var(--ink);font-size:20px}
+@media(prefers-reduced-motion:reduce){.mq{animation:none;flex-wrap:wrap;width:auto}.mqt[aria-hidden]{display:none}.mqt{flex-wrap:wrap;justify-content:center}}
+@media(max-width:860px){.insw{grid-template-columns:1fr;gap:30px}.mqt li{font-size:15px;padding:8px 18px 8px 8px}.mqt i{width:34px;height:34px;font-size:12px}}
 /* ---------- light mode ---------- */
 html[data-mode=light]{color-scheme:light;--bg:#f3f1ed;--panel:#ffffff;--panel2:#ebe9e4;--line:#d9d6d0;--ink:#151517;--muted:#5c5a55}
 html[data-mode=light] header{background:rgba(243,241,237,.82)}
@@ -574,7 +598,7 @@ html[data-mode=light].intro header{background:rgba(11,11,12,.72)}
     <h1 class="disp sec">What we fix</h1>
     <p class="lede">From a scratched bumper to a bent frame, plus towing and a rental while you wait.</p>
       <div class="svcs" id="svcs"></div>
-      <div class="claims"><div><h3 class="disp">We deal with the insurance.</h3><p style="margin:0;color:var(--muted)">We work with every insurance company, so you don’t have to chase anyone.</p></div>
+      <div class="claims"><div><h3 class="disp">We deal with the insurance.</h3><p style="margin:0;color:var(--muted)">We take <b>all</b> insurance companies, so you don’t have to chase anyone. <a href="#insurance" class="lk" style="font-size:inherit">See insurers</a></p></div>
         <ol><li>We help you open the claim with your insurer.</li><li>We call the insurance company and set up the inspection.</li><li>Our shop documents every bit of damage on the car.</li><li>We help you get a rental while it’s being repaired.</li></ol></div>
       <div class="acts" style="margin-top:28px"><a class="btn red" href="#mycar">Price my damage in 3D</a><a class="btn out" href="#contact">Get a free estimate</a></div>
   </div>
@@ -639,6 +663,29 @@ html[data-mode=light].intro header{background:rgba(11,11,12,.72)}
 
 
 <div class="consent" id="consent" hidden><p>We use Google Analytics to see which pages help people. It doesn’t identify you.</p><div><button class="btn sm" id="cYes">Accept</button><button class="btn out sm" id="cNo">No thanks</button></div></div>
+
+<section class="band g ins" id="insurance" data-page="home services" aria-labelledby="insH">
+  <div class="wrap insw">
+    <div class="insl">
+      <span class="eyebrow">Insurance</span>
+      <h2 class="disp" id="insH">We take <em>all</em> insurance.</h2>
+      <p>Every major carrier and the small ones too. Bring your claim number and we handle the rest, start to finish.</p>
+      <ul class="insk">
+        <li><b>Your deductible</b><span>is usually all you pay. We bill your insurer directly.</span></li>
+        <li><b>We meet the adjuster</b><span>and document every bit of damage for your claim.</span></li>
+        <li><b>Rental and towing</b><span>set up with your policy while your car is in the shop.</span></li>
+      </ul>
+      <form class="insq" id="insQ" novalidate><label for="insIn">Is my insurance accepted?</label>
+        <div><input id="insIn" maxlength="40" placeholder="Type your insurance company" autocomplete="off"><button class="btn red" type="submit">Check</button></div>
+        <p class="insa" id="insA" aria-live="polite" hidden></p></form>
+    </div>
+    <div class="insr" aria-label="Insurance companies we work with">
+      <div class="mq"><ul class="mqt"><li><i aria-hidden="true">G</i>GEICO</li><li><i aria-hidden="true">SF</i>State Farm</li><li><i aria-hidden="true">P</i>Progressive</li><li><i aria-hidden="true">A</i>Allstate</li><li><i aria-hidden="true">U</i>USAA</li><li><i aria-hidden="true">LM</i>Liberty Mutual</li><li><i aria-hidden="true">N</i>Nationwide</li><li><i aria-hidden="true">T</i>Travelers</li><li><i aria-hidden="true">F</i>Farmers</li></ul><ul class="mqt" aria-hidden="true"><li><i aria-hidden="true">G</i>GEICO</li><li><i aria-hidden="true">SF</i>State Farm</li><li><i aria-hidden="true">P</i>Progressive</li><li><i aria-hidden="true">A</i>Allstate</li><li><i aria-hidden="true">U</i>USAA</li><li><i aria-hidden="true">LM</i>Liberty Mutual</li><li><i aria-hidden="true">N</i>Nationwide</li><li><i aria-hidden="true">T</i>Travelers</li><li><i aria-hidden="true">F</i>Farmers</li></ul></div>
+      <div class="mq back"><ul class="mqt"><li><i aria-hidden="true">A</i>AAA</li><li><i aria-hidden="true">AM</i>Amica Mutual</li><li><i aria-hidden="true">H</i>The Hartford</li><li><i aria-hidden="true">S</i>Safeco</li><li><i aria-hidden="true">EI</i>Erie Insurance</li><li><i aria-hidden="true">AF</i>American Family</li><li><i aria-hidden="true">NG</i>National General</li><li><i aria-hidden="true">M</i>MAPFRE</li><li><i aria-hidden="true">AC</i>Auto Club Group</li></ul><ul class="mqt" aria-hidden="true"><li><i aria-hidden="true">A</i>AAA</li><li><i aria-hidden="true">AM</i>Amica Mutual</li><li><i aria-hidden="true">H</i>The Hartford</li><li><i aria-hidden="true">S</i>Safeco</li><li><i aria-hidden="true">EI</i>Erie Insurance</li><li><i aria-hidden="true">AF</i>American Family</li><li><i aria-hidden="true">NG</i>National General</li><li><i aria-hidden="true">M</i>MAPFRE</li><li><i aria-hidden="true">AC</i>Auto Club Group</li></ul></div>
+      <p class="insn"><b>18+</b> insurers we work with, and every one that isn’t listed.</p>
+    </div>
+  </div>
+</section>
 
 <section class="band g" id="reviews" data-page="home">
   <div class="wrap">

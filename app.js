@@ -42,6 +42,10 @@ $('#cNo').addEventListener('click',()=>{store.set('tlcConsent','no');$('#consent
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="tel:"]');if(a)track('click_call',{link_text:a.textContent.trim().slice(0,40)});
   const d=e.target.closest('a[href*="google.com/maps"]');if(d)track('click_directions')});
 
+/* "Is my insurance accepted?" (the shop takes every insurer) */
+$('#insQ').addEventListener('submit',e=>{e.preventDefault();const v=$('#insIn').value.trim().slice(0,40),o=$('#insA');
+  o.textContent=v?`Yes, we work with ${v}. Bring your claim number, or call 929-405-1111 and we’ll start the claim with you.`:'Yes. We work with every insurance company. Type yours to check.';o.hidden=false;track('insurance_check',{})});
+
 /* light / dark switch */
 {const mb=$('#modeBtn'),tc=$('meta[name=theme-color]');
   const set=m=>{if(m==='light')document.documentElement.dataset.mode='light';else delete document.documentElement.dataset.mode;
@@ -55,12 +59,12 @@ const PAGES=[...new Set($$('[data-page]').flatMap(e=>e.dataset.page.split(' ')))
 function setMeta(h){const m=PAGE_META[h],url=CONFIG.SITE_URL+(h==='home'?'':'#'+h);
   document.title=m.t;$('#mdesc').content=m.d;$('#ogt').content=m.t;$('#ogd').content=m.d;$('#ogu').content=url;$('#canon').href=url;$('#mrobots').content=m.noindex?'noindex, nofollow':'index, follow'}
 function route(){
-  let h=location.hash.slice(1);const toReviews=h==='reviews';if(toReviews||!PAGES.includes(h))h='home';
+  let h=location.hash.slice(1);const sec=['reviews','insurance'].includes(h)?h:null,toReviews=h==='reviews';if(sec||!PAGES.includes(h))h='home';
   if(typeof Intro!=='undefined'&&Intro.on&&h!=='home')Intro.skip();
   $$('[data-page]').forEach(el=>el.hidden=!el.dataset.page.split(' ').includes(h));
   $$('[data-nav]').forEach(a=>a.dataset.nav===(toReviews?'reviews':h)?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   closeMenu();setMeta(h);track('page_view',{page_title:document.title,page_location:location.href});if(h==='owner')window.TLCOwner?.render();
-  if(toReviews)requestAnimationFrame(()=>requestAnimationFrame(()=>{const y=$('#reviews').getBoundingClientRect().top+scrollY-70;scrollTo({top:y,behavior:'instant'})}));else scrollTo({top:0,behavior:'instant'});
+  if(sec)requestAnimationFrame(()=>requestAnimationFrame(()=>{const y=$('#'+sec).getBoundingClientRect().top+scrollY-70;scrollTo({top:y,behavior:'instant'})}));else scrollTo({top:0,behavior:'instant'});
   dispatchEvent(new Event('resize'));
 }
 const menu=$('#menu'),mb=$('#menuBtn');
