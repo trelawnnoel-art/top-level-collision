@@ -187,8 +187,10 @@ const Intro=(()=>{
     timers.forEach(clearTimeout);timers=[];P=[];
     L=els.map((el,i)=>({el,i,x:0,y:-50,r:0,sk:0,s:1.25,o:0,vx:0,vy:0,vr:0,st:'in',t0:performance.now()+i*42,hit:false,hurt:false}));
     els.forEach(e=>{e.classList.remove('hurt');e.style.opacity=0});
-    ti.classList.remove('shine');sub.classList.remove('on');ov.classList.remove('out');ov.style.display='';ti.style.opacity='';
-    prog.style.display='';layout();
+    /* snap everything back with no transitions, so a replay never slides the title in from the logo */
+    ti.style.transition=ov.style.transition='none';
+    ti.classList.remove('shine');sub.classList.remove('on');ov.classList.remove('out');ov.style.display='';ti.style.opacity='';ti.style.transform='none';
+    prog.style.display='';layout();void ti.offsetWidth;ti.style.transition=ov.style.transition='';
   }
   const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
   function spark(x,y,n,spd,kind){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=spd*(.3+Math.random());P.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-(kind==='weld'?60:180),life:1,dec:kind==='weld'?1.6+Math.random()*1.4:.7+Math.random()*.9,kind:kind||'spark',w:1+Math.random()*1.6,c:kind==='debris'?(Math.random()<.6?'#5e0a12':'#c9c9c9'):null,rot:Math.random()*6,vr:(Math.random()-.5)*14})}}
@@ -259,7 +261,7 @@ const Intro=(()=>{
   }
   function start(done){
     onDone=done;on=true;phase='wait';document.documentElement.classList.add('lock','intro');document.body.classList.remove('ready');
-    scrollTo(0,0);reset();cancelAnimationFrame(raf);last=performance.now();raf=requestAnimationFrame(loop);
+    scrollTo({top:0,left:0,behavior:'instant'});reset();cancelAnimationFrame(raf);last=performance.now();raf=requestAnimationFrame(loop);
     timers.push(setTimeout(()=>{if(on&&phase==='wait')skip()},30000));
   }
   function ready(){ /* letters are in and the car is loaded: go */
@@ -461,7 +463,13 @@ addEventListener('resize',size);
 new IntersectionObserver(es=>{const w=vis;vis=es[0].isIntersecting;if(vis&&!w){size();requestAnimationFrame(frame)}}).observe(cv);
 size();requestAnimationFrame(frame);
 $$('#sw button').forEach(b=>b.addEventListener('click',()=>{$$('#sw button').forEach(x=>x.setAttribute('aria-pressed',x===b));paintTo.set(b.dataset.c);$('#swl').textContent=b.getAttribute('aria-label')}));
-$('#replay').addEventListener('click',()=>{if(R||!car)return;driveMode='intro';driveStart=null;crashed=false;lastRect=null;Intro.start(introDone);setTimeout(()=>{if(Intro.ready())driveStart=performance.now()},1100)});
+$('#replay').addEventListener('click',()=>{
+  if(R||!car||Intro.on)return;
+  const go=()=>{scrollTo({top:0,left:0,behavior:'instant'});driveMode='intro';driveStart=null;crashed=false;lastRect=null;
+    Intro.start(introDone);size();
+    setTimeout(()=>{if(Intro.ready())driveStart=performance.now()},1100)};
+  if(!['','#','#home'].includes(location.hash)){history.pushState(null,'','#home');route();requestAnimationFrame(()=>requestAnimationFrame(go))}else go();
+});
 }
 
 /* ============================================================
