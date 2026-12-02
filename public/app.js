@@ -49,8 +49,10 @@ $('#insQ').addEventListener('submit',e=>{e.preventDefault();const v=$('#insIn').
   o.textContent=v?`Yes, we work with ${v}. Bring your claim number, or call 929-405-1111 and we’ll start the claim with you.`:'Yes. We work with every insurance company. Type yours to check.';o.hidden=false;track('insurance_check',{})});
 
 /* phone: dock each story card just above the bottom of the screen, so the car stays in view above it */
-{const dock=()=>{const ph=innerWidth<=760;$$('#story .card').forEach(c=>{if(ph)c.style.setProperty('--dock',Math.max(76,innerHeight-c.offsetHeight-14)+'px');else c.style.removeProperty('--dock')})};
-  addEventListener('resize',dock);addEventListener('load',dock);dock();}
+/* how far down the screen a story card sits on a phone: above the thumb bar, never under the header */
+const dockTop=c=>{const bar=$('.mbar'),bh=bar&&getComputedStyle(bar).display!=='none'?bar.offsetHeight:0;return Math.max(76,innerHeight-c.offsetHeight-14-bh)};
+{const dock=()=>{const ph=innerWidth<=760;$$('#story .card').forEach(c=>{if(ph)c.style.setProperty('--dock',dockTop(c)+'px');else c.style.removeProperty('--dock')})};
+  addEventListener('resize',dock);addEventListener('load',dock);if(document.fonts)document.fonts.ready.then(dock);dock();}
 
 /* light / dark switch */
 {const mb=$('#modeBtn'),tc=$('meta[name=theme-color]');
@@ -447,7 +449,10 @@ const roll=(ws,dist)=>{const r=len*.075;ws.forEach(o=>o.rotateOnWorldAxis(side,-
 const sm=t=>t*t*(3-2*t),lr=(a,b,t)=>a+(b-a)*t;
 let W=0,H=0,vis=true,t0=performance.now(),cur={...K[0]};
 function size(){W=cv.clientWidth;H=cv.clientHeight;renderer.setSize(W,H,false);cam.aspect=W/H;
-  const wide=W>760;cam.setViewOffset(W,H,wide?-W*.17:0,wide?0:H*.2,W,H);cam.updateProjectionMatrix()}
+  /* phone: centre the car in the open space between the header and the docked hero card */
+  const wide=W>760,hc=$('#story .card.hero'),hdr=$('header').getBoundingClientRect().bottom;
+  const oy=wide?0:hc?Math.min(H*.34,Math.max(H*.12,H/2-(hdr+dockTop(hc))/2)):H*.2;
+  cam.setViewOffset(W,H,wide?-W*.17:0,oy,W,H);cam.updateProjectionMatrix()}
 function prog(){const st=$('#story'),r=st.getBoundingClientRect(),h=innerHeight;return Math.min(K.length-1,Math.max(0,(h*.5-r.top)/h-.5))}
 const v=new THREE.Vector3(),pv=new THREE.Vector3();let lastRect=null;
 function carRect(off){ /* the car's box on screen, for the crash */
@@ -494,7 +499,7 @@ function frame(now){
   }
   if(vis)requestAnimationFrame(frame);
 }
-addEventListener('resize',size);
+addEventListener('resize',size);addEventListener('load',size);if(document.fonts)document.fonts.ready.then(size);
 new IntersectionObserver(es=>{const w=vis;vis=es[0].isIntersecting;if(vis&&!w){size();requestAnimationFrame(frame)}}).observe(cv);
 size();requestAnimationFrame(frame);
 $$('#sw button').forEach(b=>b.addEventListener('click',()=>{$$('#sw button').forEach(x=>x.setAttribute('aria-pressed',x===b));paintTo.set(b.dataset.c);$('#swl').textContent=b.getAttribute('aria-label')}));
