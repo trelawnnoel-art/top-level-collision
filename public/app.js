@@ -375,7 +375,7 @@ addEventListener('tlcmode',()=>{const old=scene.environment;scene.environment=st
 const cam=new THREE.PerspectiveCamera(28,1,.1,200);
 const ring=new THREE.Mesh(new THREE.TorusGeometry(1,.012,8,96),new THREE.MeshBasicMaterial({color:0xff2a40,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));scene.add(ring);
 let lot=[],mainWheels=[],tLoad=0,lastDrive=0,car=null,ctr=new THREE.Vector3(),fwd=new THREE.Vector3(1,0,0),side=new THREE.Vector3(0,0,1),len=4.4,parts=[],paint=null,head=null,tail=null,floor=null,rest=null,key=null;
-const paintTo=new THREE.Color('#6a0812');
+const paintTo=new THREE.Color('#cf4a00');
 const gl=new THREE.GLTFLoader();gl.setMeshoptDecoder(MeshoptDecoder);
 const onLoad=g=>{
   GLTF=g;
