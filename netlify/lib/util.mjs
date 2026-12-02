@@ -62,9 +62,9 @@ export function sameSecret(given, expected) {
 }
 
 /* ---------- vehicle data ---------- */
-export const PARTS = ["fbump", "hood", "head", "wind", "roof", "fendD", "fendP", "doorD", "doorP", "mirD", "mirP", "qD", "qP", "trunk", "tail", "rbump", "wheels"];
-export const PART_NAMES = { fbump: "Front bumper", hood: "Hood", head: "Headlights", wind: "Windshield", roof: "Roof", fendD: "Driver front fender", fendP: "Passenger front fender", doorD: "Driver door", doorP: "Passenger door", mirD: "Driver mirror", mirP: "Passenger mirror", qD: "Driver rear quarter panel", qP: "Passenger rear quarter panel", trunk: "Trunk", tail: "Taillights", rbump: "Rear bumper", wheels: "Wheels and tires" };
-export const DMG = ["Scratch", "Dent", "Crack or broken", "Paint damage", "Missing piece"];
+export const PARTS = ["fbump", "hood", "head", "wind", "roof", "fendD", "fendP", "doorD", "doorP", "mirD", "mirP", "qD", "qP", "trunk", "tail", "rbump", "wheels", "dash", "screen", "steer", "airbag", "seatD", "seatP", "belts", "floor"];
+export const PART_NAMES = { fbump: "Front bumper", hood: "Hood", head: "Headlights", wind: "Windshield", roof: "Roof", fendD: "Driver front fender", fendP: "Passenger front fender", doorD: "Driver door", doorP: "Passenger door", mirD: "Driver mirror", mirP: "Passenger mirror", qD: "Driver rear quarter panel", qP: "Passenger rear quarter panel", trunk: "Trunk", tail: "Taillights", rbump: "Rear bumper", wheels: "Wheels and tires", dash: "Dashboard", screen: "Infotainment screen", steer: "Steering wheel", airbag: "Airbags", seatD: "Driver seat", seatP: "Passenger seat", belts: "Seat belts", floor: "Carpet and floor" };
+export const DMG = ["Scratch", "Dent", "Crack or broken", "Paint damage", "Missing piece", "Scratch or scuff", "Cracked or broken", "Stained or burned", "Torn or cut", "Not working", "Deployed", "Warning light on", "Won’t retract or latch", "Water damage"];
 export const SEV = ["Minor", "Moderate", "Major"];
 const title = s => (s ? String(s).toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) : "");
 

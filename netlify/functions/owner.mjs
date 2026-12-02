@@ -56,8 +56,8 @@ export default async (req, context) => {
   const L = (await readAll(leads, lk.filter(k => k.slice(0, 10) >= from && !old.includes(k)).slice(0, 500))).map(x => ({ key: x.key, ...x.v }));
 
   if (u.searchParams.get("format") === "csv") {
-    const cols = ["Date", "Status", "Name", "Phone", "Vehicle", "Year", "Make", "Model", "Trim", "VIN", "Service", "Insurance", "Damage (photo check)", "3D quote parts", "Estimate low", "Estimate high", "Photos", "Came from", "Message"];
-    const rows = L.map(l => [l.at.slice(0, 16).replace("T", " "), l.status, l.name, l.phone, l.vehicle, l.veh?.year, l.veh?.make, l.veh?.model, l.veh?.trim, l.veh?.vin, l.service, l.insurance, l.damage_check,
+    const cols = ["Date", "Status", "Name", "Phone", "Vehicle", "Year", "Make", "Model", "Trim", "VIN", "Service", "Insurance", "Airbags went off", "Damage (photo check)", "3D quote parts", "Estimate low", "Estimate high", "Photos", "Came from", "Message"];
+    const rows = L.map(l => [l.at.slice(0, 16).replace("T", " "), l.status, l.name, l.phone, l.vehicle, l.veh?.year, l.veh?.make, l.veh?.model, l.veh?.trim, l.veh?.vin, l.service, l.insurance, l.airbags, l.damage_check,
       (l.quote || []).map(q => `${PART_NAMES[q.part] || q.part}: ${(q.dmg || "").toLowerCase()} ${(q.sev || "").toLowerCase()}`.trim()).join("; "), l.est?.lo, l.est?.hi, l.photos, l.src, l.message]);
     const body = "﻿" + [cols, ...rows].map(r => r.map(csvCell).join(",")).join("\r\n");
     return new Response(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="top-level-collision-leads-${new Date().toISOString().slice(0, 10)}.csv"`, "Cache-Control": "no-store" } });
@@ -67,7 +67,8 @@ export default async (req, context) => {
   const ev = store("events");
   const ek = (await ev.list()).blobs.map(b => b.key).filter(k => k.slice(0, 10) >= from).sort().reverse().slice(0, 4000);
   const E = (await readAll(ev, ek)).map(x => x.v);
-  const count = {}, makes = {}, models = {}, years = {}, parts = {}, sev = {}, photo = {}, daily = {};
+  const count = {}, bags = {}, makes = {}, models = {}, years = {}, parts = {}, sev = {}, photo = {}, daily = {};
+  for (const l of L) if (l.airbags) bags[l.airbags] = (bags[l.airbags] || 0) + 1;
   for (const e of E) {
     count[e.t] = (count[e.t] || 0) + 1;
     const d = new Date(e.at || 0).toISOString().slice(0, 10);
@@ -87,7 +88,7 @@ export default async (req, context) => {
     stats: {
       count, makes: top(makes, 10), models: top(models, 10),
       years: Object.entries(years).sort((a, b) => a[0] - b[0]),
-      parts: top(parts, 17), sev, photo,
+      parts: top(parts, 25), sev, photo, bags,
       daily: Object.entries(daily).sort((a, b) => (a[0] < b[0] ? -1 : 1)),
       events: E.length, capped: ek.length >= 4000,
     },

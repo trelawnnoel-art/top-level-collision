@@ -76,7 +76,7 @@ const Owner=(()=>{
     if(ro)ro.disconnect();ro=new ResizeObserver(draw);ro.observe(fig);
   }
   /* ---------- the shop's own data: saved leads and lookup stats (live site only, behind a passcode) ---------- */
-  const PN={fbump:'Front bumper',hood:'Hood',head:'Headlights',wind:'Windshield',roof:'Roof',fendD:'Driver front fender',fendP:'Passenger front fender',doorD:'Driver door',doorP:'Passenger door',mirD:'Driver mirror',mirP:'Passenger mirror',qD:'Driver rear quarter',qP:'Passenger rear quarter',trunk:'Trunk',tail:'Taillights',rbump:'Rear bumper',wheels:'Wheels and tires'};
+  const PN={fbump:'Front bumper',hood:'Hood',head:'Headlights',wind:'Windshield',roof:'Roof',fendD:'Driver front fender',fendP:'Passenger front fender',doorD:'Driver door',doorP:'Passenger door',mirD:'Driver mirror',mirP:'Passenger mirror',qD:'Driver rear quarter',qP:'Passenger rear quarter',trunk:'Trunk',tail:'Taillights',rbump:'Rear bumper',wheels:'Wheels and tires',dash:'Dashboard',screen:'Infotainment screen',steer:'Steering wheel',airbag:'Airbags',seatD:'Driver seat',seatP:'Passenger seat',belts:'Seat belts',floor:'Carpet and floor'};
   const ST=[['new','New'],['called','Called'],['booked','Booked'],['done','Done'],['spam','Spam']];
   let SDdays=30,SDkey=null;try{SDkey=sessionStorage.getItem('tlcOwnerKey')}catch(e){}
   function shopCss(){if($('#sdCss'))return;const s=document.createElement('style');s.id='sdCss';s.textContent=`
@@ -95,7 +95,7 @@ const Owner=(()=>{
     .sdday div{flex:1;height:100%;max-width:28px;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;min-width:0}
     .sdday i{display:block;background:#5b9cf5;border-radius:3px 3px 0 0}.sdday b{display:block;background:var(--red);border-radius:3px 3px 0 0}
     .sdkey{display:flex;gap:16px;font-size:13px;color:var(--muted);margin-top:8px}.sdkey span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:#5b9cf5}.sdkey span+span::before{background:var(--red)}
-    .sdempty{color:var(--muted);font-size:15px;padding:14px 0}`;document.head.append(s)}
+    .sdempty{color:var(--muted);font-size:15px;padding:14px 0}.bagy{color:var(--red)}`;document.head.append(s)}
   function shopCard(){let c=$('#shopData');if(c)return c;c=document.createElement('div');c.className='pc';c.id='shopData';const ana=document.querySelector('.pc.ana');if(ana)ana.after(c);else $('#owner .wrap').append(c);return c}
   const bars=(rows,lab)=>{const mx=Math.max(1,...rows.map(r=>r[1]));return rows.length?`<div class="bars">${rows.map(([n,v])=>`<div class="bar"><div><span>${esc(lab?lab(n):n)}</span><i><b style="width:${Math.round(v/mx*100)}%"></b></i></div><em>${(+v).toLocaleString('en-US')}</em></div>`).join('')}</div>`:'<p class="sdempty">Nothing yet.</p>'};
   async function api(q,o={}){const r=await fetch(CONFIG.DATA_API+'/owner'+q,{...o,headers:{...(o.headers||{}),Authorization:'Bearer '+SDkey},cache:'no-store'});
@@ -128,7 +128,7 @@ const Owner=(()=>{
           const tel=String(l.phone||'').replace(/[^\d+]/g,'');
           return`<tr class="st-${esc(l.status)}"><td>${esc(when)}<small>${esc(l.src==='photo'?'Photo check':l.src==='quote'?'3D quote':'Form')}${l.photos?` · ${l.photos} photo${l.photos>1?'s':''}`:''}</small></td>
             <td><b>${esc(l.name)}</b><small><a href="tel:${esc(tel)}">${esc(l.phone)}</a>${l.insurance?' · '+esc(l.insurance):''}</small></td>
-            <td>${esc(car)}${l.service?`<small>${esc(l.service)}</small>`:''}</td><td>${esc(dmg)}${l.message?`<small>${esc(l.message.slice(0,140))}${l.message.length>140?'…':''}</small>`:''}</td>
+            <td>${esc(car)}${l.service?`<small>${esc(l.service)}</small>`:''}</td><td>${l.airbags==='Yes'?'<b class="bagy">Airbags went off</b><br>':l.airbags?`<small>Airbags: ${esc(l.airbags)}</small>`:''}${esc(dmg)}${l.message?`<small>${esc(l.message.slice(0,140))}${l.message.length>140?'…':''}</small>`:''}</td>
             <td>${l.est?.hi?`$${f(l.est.lo)}–$${f(l.est.hi)}`:'—'}</td>
             <td><select data-k="${esc(l.key)}" aria-label="Status for ${esc(l.name)}">${ST.map(([v,n])=>`<option value="${v}"${v===l.status?' selected':''}>${n}</option>`).join('')}</select></td>
             <td><button class="x" type="button" data-del="${esc(l.key)}">Delete</button></td></tr>`}).join('')}</tbody></table></div>`:'<p class="sdempty">No estimate requests in this period yet.</p>'}</div>
@@ -139,6 +139,7 @@ const Owner=(()=>{
         <div><h3>Model years</h3>${bars(d.stats.years.slice(-12).reverse())}</div>
         <div><h3>Most damaged parts</h3>${bars(d.stats.parts,n=>PN[n]||n)}</div>
         <div><h3>How bad the damage is</h3>${bars(sev)}</div>
+        <div><h3>Did airbags go off?</h3>${bars(Object.entries(d.stats.bags||{}).sort((a,b)=>b[1]-a[1]))}</div>
       </div>
       ${d.stats.capped?'<p class="fine">Showing the newest 4,000 events. Pick a shorter period to see it all.</p>':''}
       <p class="fine">No names, phone numbers, plates or VINs go into the lookup stats. Estimate requests are deleted automatically after two years.</p>`;

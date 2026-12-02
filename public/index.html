@@ -416,6 +416,21 @@ html[data-mode=light] .chip.s1{color:#1d7f4b}html[data-mode=light] .chip.s2{colo
 .insn{text-align:center;color:var(--muted);margin:8px 0 0;font-size:15px}.insn b{color:var(--ink);font-size:20px}
 @media(prefers-reduced-motion:reduce){.mq{animation:none;flex-wrap:wrap;width:auto}.mqt[aria-hidden]{display:none}.mqt{flex-wrap:wrap;justify-content:center}}
 @media(max-width:860px){.insw{grid-template-columns:1fr;gap:30px}.mqt li{font-size:15px;padding:8px 18px 8px 8px}.mqt i{width:34px;height:34px;font-size:12px}}
+
+/* inside the car + airbag question */
+.vmode{position:absolute;top:64px;right:16px;display:flex;background:rgba(10,10,12,.7);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:3px;z-index:3}
+.vmode button{border:0;background:none;color:var(--muted);font:600 13px/1 var(--body);padding:8px 14px;border-radius:999px;cursor:pointer;min-height:34px}
+.vmode button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+html[data-mode=light] .vmode{background:rgba(255,255,255,.9);border-color:rgba(0,0,0,.1)}
+.pchips .pdiv{flex:none;align-self:center;font-size:12px;font-weight:700;color:var(--muted);padding:0 2px 0 8px;border-left:1px solid rgba(255,255,255,.18)}
+.bagq{border:1px solid var(--line);border-radius:14px;padding:12px 14px 14px;margin:14px 0 4px}
+.bagq legend{font-weight:600;font-size:15px;padding:0 6px}.bagq legend em{font-style:normal;font-size:12px;font-weight:700;color:var(--red);margin-left:6px}
+.seg3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.seg3 label{display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);border-radius:11px;min-height:44px;font-weight:600;cursor:pointer;font-size:15px}
+.seg3 input{accent-color:var(--red);width:18px;height:18px;margin:0}
+.seg3 label:has(input:checked){border-color:var(--red);background:rgba(209,22,43,.12)}
+.bagq.bad{border-color:var(--red)}
+.bagw{margin:10px 0 0;font-size:14px;background:rgba(209,22,43,.12);border-radius:10px;padding:10px 12px}.bagw a{color:var(--ink);font-weight:700}
 /* ---------- light mode ---------- */
 html[data-mode=light]{color-scheme:light;--bg:#f3f1ed;--panel:#ffffff;--panel2:#ebe9e4;--line:#d9d6d0;--ink:#151517;--muted:#5c5a55}
 html[data-mode=light] header{background:rgba(243,241,237,.82)}
@@ -579,6 +594,7 @@ html[data-mode=light].intro header{background:rgba(11,11,12,.72)}
           <h3 class="disp">My quote</h3>
           <div id="qList"><p class="empty">Nothing added yet.</p></div>
           <div class="qtot" id="qTot" hidden><span>Ballpark total</span><span id="qSum">$0</span></div>
+          <fieldset class="bagq" id="qBag" hidden><legend>Did any airbags go off? <em>Required</em></legend><div class="seg3"><label><input type="radio" name="qbag" value="Yes">Yes</label><label><input type="radio" name="qbag" value="No">No</label><label><input type="radio" name="qbag" value="Not sure">Not sure</label></div><p class="bagw" hidden>Please don’t drive it. Airbags going off means the safety system needs checking. We tow 24/7: <a href="tel:+19294051111">929-405-1111</a></p><p class="err" id="qBagErr" hidden>Please answer this so the shop knows how serious it is.</p></fieldset>
           <div class="acts" id="qActs" hidden><button class="btn red sm" id="qSend">Send to the shop</button><button class="btn out sm" id="qClear">Clear</button></div>
           <p class="fine">Prices are sample ranges for this preview. The shop sets the real price after seeing the car. On insurance claims you usually pay only your deductible.</p>
         </div>
@@ -589,6 +605,7 @@ html[data-mode=light].intro header{background:rgba(11,11,12,.72)}
         <div class="vload" id="vload">Loading your car…</div>
         <div class="hsl" id="hsl"></div>
         <div class="vtop"><div class="vbadge"><b id="vbName">2021 Chevrolet Corvette Stingray</b><small id="vbSub">Sample · studio 3D model</small></div><span class="vhint">Drag to turn · tap a part</span></div>
+        <div class="vmode" id="vmode" role="group" aria-label="View"><button type="button" data-m="out" aria-pressed="true">Outside</button><button type="button" data-m="in" aria-pressed="false">Inside</button></div>
         <div class="vscan" id="vscan">Reading your VIN…</div>
         <div class="pchips" id="pchips"></div>
       </div>
@@ -632,6 +649,7 @@ html[data-mode=light].intro header{background:rgba(11,11,12,.72)}
           <div class="two"><label class="f">Name<input id="e-name" name="name" required maxlength="80" autocomplete="name"></label><label class="f">Phone<input id="e-phone" name="phone" type="tel" required maxlength="20" autocomplete="tel"></label></div>
           <div class="two"><label class="f">Year, make and model<input id="e-car" name="vehicle" maxlength="90" placeholder="2021 Honda Accord"></label><label class="f">Service<select id="e-svc" name="service"></select></label></div>
           <label class="f">Insurance company, if any<input id="e-ins" name="insurance" maxlength="60" placeholder="GEICO, State Farm, Progressive"></label>
+          <fieldset class="bagq" id="eBag"><legend>Did any airbags go off? <em>Required</em></legend><div class="seg3"><label><input type="radio" name="airbags" value="Yes" required>Yes</label><label><input type="radio" name="airbags" value="No">No</label><label><input type="radio" name="airbags" value="Not sure">Not sure</label></div><p class="bagw" hidden>Please don’t drive it. Airbags going off means the safety system needs checking. We tow 24/7: <a href="tel:+19294051111">929-405-1111</a></p></fieldset>
           <label class="drop" for="e-photos"><span id="e-pl">Add photos of the damage (up to 6, 10 MB each)</span><input id="e-photos" name="photos" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple hidden></label>
           <p class="err" id="e-perr" hidden></p>
           <label class="f">What happened?<textarea id="e-msg" name="message" maxlength="1500" placeholder="Rear-ended on the Cross Island, bumper and trunk damage"></textarea></label>

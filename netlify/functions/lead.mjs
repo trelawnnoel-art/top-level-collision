@@ -22,6 +22,7 @@ export default async (req, context) => {
     vehicle: str(b.vehicle, 80),
     veh: { year: int(veh.year, 1950, 2035), make: str(veh.make, 30), model: str(veh.model, 40), trim: str(veh.trim, 40), vin: str(veh.vin, 17).toUpperCase().replace(/[^A-HJ-NPR-Z0-9]/g, "") },
     service: str(b.service, 40), insurance: str(b.insurance, 60), message: txt(b.message, 1500),
+    airbags: one(b.airbags, ["Yes", "No", "Not sure"]) || "",
     damage_check: str(b.damage_check, 300), quote,
     est: { lo: int(b.est?.lo, 0, 200000), hi: int(b.est?.hi, 0, 200000) },
     photos: int(b.photos, 0, 6) || 0,

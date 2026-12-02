@@ -94,8 +94,8 @@ $('#est').addEventListener('submit',async e=>{
   e.preventDefault();const f=e.currentTarget,err=$('#e-err'),ok=$('#ok'),btn=$('#e-send');err.hidden=true;ok.classList.remove('on');
   $('#e-name').value=$('#e-name').value.trim();const ph=$('#e-phone'),pd=ph.value.replace(/\D/g,'');
   ph.setCustomValidity(pd.length>=10&&pd.length<=11&&!/[^0-9()+\-.\s]/.test(ph.value)?'':'bad');
-  const bad=[...f.querySelectorAll('input:not([type=file]):not(#e-web),textarea')].find(i=>!i.checkValidity());
-  if(bad){err.textContent=bad.id==='e-phone'?'Please enter a 10-digit phone number we can call, like 929-405-1111.':`Please fill in your ${bad.name}.`;err.hidden=false;bad.focus();return}
+  const bad=[...f.querySelectorAll('input:not([type=file]):not([type=hidden]):not(#e-web),textarea')].find(i=>!i.checkValidity());
+  if(bad){err.textContent=bad.id==='e-phone'?'Please enter a 10-digit phone number we can call, like 929-405-1111.':bad.name==='airbags'?'Please tell us if any airbags went off.':`Please fill in your ${bad.name}.`;err.hidden=false;if(bad.name==='airbags')$('#eBag').classList.add('bad');bad.focus();return}
   if(!photoCheck())return;
   const done=m=>{ok.textContent=m;ok.classList.add('on')};
   if($('#e-web').value||Date.now()-formT0<3000){done('Thanks! We’ll be in touch shortly.');return} /* bots fill hidden fields or submit instantly: pretend it worked, send nothing */
@@ -111,7 +111,7 @@ $('#est').addEventListener('submit',async e=>{
     if(CONFIG.DATA_API){const v=VS.veh.sample?{}:VS.veh,qt=quoteLines();
       fetch(CONFIG.DATA_API+'/lead',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({
         name:fd.get('name'),phone:fd.get('phone'),vehicle:fd.get('vehicle'),service:fd.get('service'),insurance:fd.get('insurance'),message:fd.get('message'),website:fd.get('website'),
-        damage_check:fd.get('damage_check'),veh:{year:v.year,make:v.make,model:v.model,trim:v.trim,vin:v.vin},quote:qt,
+        airbags:fd.get('airbags'),damage_check:fd.get('damage_check'),veh:{year:v.year,make:v.make,model:v.model,trim:v.trim,vin:v.vin},quote:qt,
         est:{lo:qt.reduce((s,q)=>s+q.lo,0),hi:qt.reduce((s,q)=>s+q.hi,0)},photos:pics.length,src:VS.leadSrc||'form'})}).catch(()=>{})}
     store.set('tlcSent',String(Date.now()));track('generate_lead',{method:'estimate_form'});f.reset();photoCheck();done('Sent. We’ll call you within one business day, usually much sooner.')}
   catch(_){err.textContent='That didn’t go through. Please try again, or call us at 929-405-1111.';err.hidden=false}
@@ -561,9 +561,22 @@ const PARTS=[
  {id:'trunk',short:'Trunk',name:'Trunk / hatch',zone:[-1.06,-.55,.42,1.02,-.72,.72],mesh:/^BodyRearwindow/,dir:'trunk',pr:[350,1000,1000,2800]},
  {id:'tail',name:'Taillights',mesh:/^Body(Taillights|TurnsignalsRear)/,dir:'bu',pr:[100,250,200,900]},
  {id:'rbump',name:'Rear bumper',zone:[-1.06,-.80,0,.42,-1.06,1.06],dir:'b',pr:[350,900,900,2200]},
- {id:'wheels',short:'Wheel',name:'Wheels & tires',mesh:/^Wheel(Front|Rear)[LR]/,multi:1,dir:'wheel',pr:[120,250,250,1000],per:'per wheel'}
+ {id:'wheels',short:'Wheel',name:'Wheels & tires',mesh:/^Wheel(Front|Rear)[LR]/,multi:1,dir:'wheel',pr:[120,250,250,1000],per:'per wheel'},
+ /* inside the car: shown when the viewer is switched to Inside */
+ {id:'dash',inside:1,short:'Dashboard',name:'Dashboard',mesh:/^InteriorDashSides/,dmgs:'scratch,crack,stain,miss',pr:[150,500,800,2500]},
+ {id:'screen',inside:1,short:'Screen',name:'Infotainment screen',mesh:/^InteriorDashMid/,dmgs:'crack,dead,scratch',pr:[150,400,500,1800]},
+ {id:'steer',inside:1,short:'Steering wheel',name:'Steering wheel',mesh:/^InteriorSteering(Handle|Base|Cylinder)/,dmgs:'scratch,tear,crack,dead',pr:[100,300,300,900]},
+ {id:'airbag',inside:1,short:'Airbags',name:'Airbags',mesh:/^InteriorSteering(Dash|Column)/,at:'steer',nopick:1,dmgs:'deployed,light',pr:[400,900,1200,3500],per:'driver and passenger fronts'},
+ {id:'seatD',inside:1,short:'Seat',name:'Driver seat',mesh:/^InteriorSeats/,half:1,dmgs:'tear,stain,crack,dead',pr:[120,400,500,1800]},
+ {id:'seatP',inside:1,short:'Seat',name:'Passenger seat',mesh:/^InteriorSeats/,half:-1,dmgs:'tear,stain,crack,dead',pr:[120,400,500,1800]},
+ {id:'belts',inside:1,short:'Seat belts',name:'Seat belts',mesh:/^InteriorPillar/,nopick:1,dmgs:'locked,tear,dead',pr:[100,250,200,700]},
+ {id:'floor',inside:1,short:'Carpet',name:'Carpet & floor',mesh:/^InteriorFloor/,dmgs:'stain,tear,water',pr:[100,350,300,1200]}
 ];
+/* damage types: outside parts use the first five; inside parts pick from the rest */
+const IDMG={scratch:'Scratch or scuff',crack:'Cracked or broken',stain:'Stained or burned',tear:'Torn or cut',miss:'Missing piece',dead:'Not working',deployed:'Deployed',light:'Warning light on',locked:'Won’t retract or latch',water:'Water damage'};
+const dmgsFor=p=>p&&p.dmgs?p.dmgs.split(',').map(k=>IDMG[k]):DMG;
 const DMG=['Scratch','Dent','Crack or broken','Paint damage','Missing piece'],SEV=['Minor','Moderate','Major'];
+const ALLDMG=()=>[...new Set([...DMG,...Object.values(IDMG)])];
 const PAINTS=[['Black','#0b0c0e','#15161a'],['White','#e6e4df','#efede8'],['Silver','#a9adb2','#c4c7cb'],['Gray','#3f4349','#5a5f66'],['Red','#6a0812','#a8101d'],['Blue','#0f2c63','#1d4690'],['Green','#16352a','#24503f'],['Beige','#a99877','#c7b692']];
 const VS={veh:{...SAMPLES[0],sample:true},sel:null,dmg:'Dent',sev:'Moderate',quote:{}};
 
@@ -574,10 +587,17 @@ function estimate(p,dmg,sev){
   if(sev==='Minor'){lo=a;hi=a+(b-a)*.45;if(dmg==='Scratch'){lo*=.6;hi*=.7}}
   else if(sev==='Moderate'){lo=a+(b-a)*.4;hi=b}
   else{lo=c;hi=d}
-  if(dmg==='Missing piece'){lo=Math.max(lo,c);hi=Math.max(hi,d)}
+  if(dmg==='Missing piece'||dmg==='Deployed'||dmg==='Water damage'&&sev!=='Minor'){lo=Math.max(lo,c);hi=Math.max(hi,d)}
   return[lo,hi];
 }
 function tipFor(p,dmg,sev){
+  if(p.id==='airbag')return dmg==='Deployed'?'When airbags go off, the crash sensors, seat belts and often the dash need replacing too. Insurance usually covers the whole safety system. Please don’t drive with the airbag light on.':'An airbag light means the safety system found a fault, so the airbags may not go off in a crash. We scan it and fix the cause.';
+  if(p.id==='belts')return'Seat belts that locked in a crash are usually replaced, even if they look fine. It’s a safety part.';
+  if(p.id==='screen')return dmg==='Not working'?'A dark screen is sometimes a loose connection or a fuse, not a new screen. We check that first.':'Screens often control your backup camera and settings. We set everything back up after a replacement.';
+  if((p.id==='seatD'||p.id==='seatP')&&dmg==='Torn or cut'&&sev!=='Major')return'Small tears in leather or cloth can usually be repaired by an upholstery specialist instead of replacing the seat.';
+  if(p.id==='floor'&&dmg==='Water damage')return'Water under the carpet can cause mold and electrical problems. The carpet and padding usually come out to dry or be replaced.';
+  if(p.inside&&sev==='Major')return'Major interior damage usually means replacing the part. We match the color and material to your car.';
+  if(p.inside)return'';
   if(dmg==='Dent'&&sev==='Minor'&&!p.glass&&p.id!=='wheels'&&p.id!=='head'&&p.id!=='tail')return'Small dents often come out with paintless dent removal, which usually costs less and keeps your factory paint.';
   if(p.id==='wind'&&sev==='Minor')return'A small chip can usually be filled instead of replacing the whole windshield. Many insurers cover chip repair at no cost.';
   if(sev==='Major')return'Major damage usually means replacing the part. We’ll check for hidden damage underneath, like brackets, sensors or frame.';
@@ -598,10 +618,11 @@ function renderSheet(){
   const p=PARTS.find(x=>x.id===VS.sel);$('#sheetEmpty').hidden=!!p;$('#sheetBody').hidden=!p;if(!p)return;
   const q=VS.quote[p.id];if(q){VS.dmg=q.dmg;VS.sev=q.sev}
   $('#pName').textContent=p.name;
-  $('#dmg').innerHTML=DMG.map(d=>`<button type="button" aria-pressed="${d===VS.dmg}" data-d="${esc(d)}">${esc(d)}</button>`).join('');
+  if(!dmgsFor(p).includes(VS.dmg))VS.dmg=dmgsFor(p)[0];
+  $('#dmg').innerHTML=dmgsFor(p).map(d=>`<button type="button" aria-pressed="${d===VS.dmg}" data-d="${esc(d)}">${esc(d)}</button>`).join('');
   $('#sev').innerHTML=SEV.map(d=>`<button type="button" aria-pressed="${d===VS.sev}" data-s="${esc(d)}">${esc(d)}</button>`).join('');
   const[lo,hi]=estimate(p,VS.dmg,VS.sev);$('#pRange').textContent=money(lo)+'–'+money(hi);
-  $('#pNote').textContent=(VS.sev==='Major'||VS.dmg==='Missing piece'?'Typical replacement cost':'Typical repair cost')+(p.per?', '+p.per:'')+' (sample range)';
+  $('#pNote').textContent=(VS.sev==='Major'||['Missing piece','Deployed'].includes(VS.dmg)?'Typical replacement cost':'Typical repair cost')+(p.per?', '+p.per:'')+' (sample range)';
   const t=tipFor(p,VS.dmg,VS.sev);$('#pTip').hidden=!t;$('#pTip').textContent=t;
   $('#addQ').textContent=q?'Update my quote':'Add to my quote';$('#rmQ').hidden=!q;
 }
@@ -609,22 +630,29 @@ function renderQuote(){
   const ids=Object.keys(VS.quote);let lo=0,hi=0;
   $('#qList').innerHTML=ids.length?ids.map(id=>{const p=PARTS.find(x=>x.id===id),q=VS.quote[id],[a,b]=estimate(p,q.dmg,q.sev);lo+=a;hi+=b;
     return`<div class="qrow"><div>${esc(p.name)}<small>${esc(q.dmg)} · ${esc(q.sev.toLowerCase())}</small></div><div style="display:flex;gap:6px;align-items:flex-start"><b>${money(a)}–${money(b)}</b><button class="qx" data-rm="${id}" aria-label="Remove ${esc(p.name)}">×</button></div></div>`}).join(''):'<p class="empty">Nothing added yet. Tap a damaged part to start.</p>';
-  $('#qTot').hidden=$('#qActs').hidden=!ids.length;$('#qSum').textContent=money(lo)+'–'+money(hi);
+  $('#qTot').hidden=$('#qActs').hidden=$('#qBag').hidden=!ids.length;$('#qSum').textContent=money(lo)+'–'+money(hi);
   $$('.hs').forEach(h=>h.classList.toggle('added',!!VS.quote[h.dataset.id]));
   $$('#pchips button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===VS.sel));
 }
 $('#paints').innerHTML=PAINTS.map(([n,c,s],i)=>`<button type="button" style="--c:${s}" data-c="${c}" aria-label="${n}" title="${n}" aria-pressed="${i===4}"></button>`).join('');
-$('#pchips').innerHTML=PARTS.map(p=>`<button type="button" data-id="${p.id}" aria-pressed="false">${esc(p.name)}</button>`).join('');
+$('#pchips').innerHTML=PARTS.filter(p=>!p.inside).map(p=>`<button type="button" data-id="${p.id}" aria-pressed="false">${esc(p.name)}</button>`).join('')+'<span class="pdiv">Inside</span>'+PARTS.filter(p=>p.inside).map(p=>`<button type="button" class="pin" data-id="${p.id}" aria-pressed="false">${esc(p.name)}</button>`).join('');
 $('#dmg').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;VS.dmg=b.dataset.d;if(VS.quote[VS.sel])VS.quote[VS.sel].dmg=VS.dmg;renderSheet();renderQuote()});
 $('#sev').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;VS.sev=b.dataset.s;if(VS.quote[VS.sel])VS.quote[VS.sel].sev=VS.sev;renderSheet();renderQuote()});
 $('#addQ').addEventListener('click',()=>{if(!VS.sel)return;track('add_to_quote',{part:VS.sel,severity:VS.sev});logData({t:'part',part:VS.sel,dmg:VS.dmg,sev:VS.sev});const had=!!VS.quote[VS.sel];VS.quote[VS.sel]={dmg:VS.dmg,sev:VS.sev};renderSheet();renderQuote();toast(had?'Quote updated':PARTS.find(p=>p.id===VS.sel).name+' added to your quote')});
 $('#rmQ').addEventListener('click',()=>{delete VS.quote[VS.sel];renderSheet();renderQuote()});
 $('#qList').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;delete VS.quote[b.dataset.rm];renderSheet();renderQuote()});
 $('#qClear').addEventListener('click',()=>{VS.quote={};renderSheet();renderQuote()});
+/* "Did any airbags go off?" must be answered before a quote or estimate request goes to the shop */
+function setBags(v){VS.airbags=v;$$('input[name=qbag],input[name=airbags]').forEach(i=>i.checked=i.value===v);
+  $$('.bagq').forEach(f=>{f.classList.remove('bad');f.querySelector('.bagw').hidden=v!=='Yes'});$('#qBagErr').hidden=true;
+  if(v==='Yes'&&!VS.quote.airbag){VS.quote.airbag={dmg:'Deployed',sev:'Major'};renderQuote()}
+  if(v==='No'&&VS.quote.airbag&&VS.quote.airbag.dmg==='Deployed'){delete VS.quote.airbag;renderQuote()}}
+$$('input[name=qbag],input[name=airbags]').forEach(i=>i.addEventListener('change',()=>setBags(i.value)));
 $('#qSend').addEventListener('click',()=>{
+  if(!VS.airbags){$('#qBag').classList.add('bad');$('#qBagErr').hidden=false;$('#qBag').scrollIntoView({behavior:R?'auto':'smooth',block:'center'});return}
   const lines=Object.keys(VS.quote).map(id=>{const p=PARTS.find(x=>x.id===id),q=VS.quote[id];return`- ${p.name}: ${q.dmg.toLowerCase()}, ${q.sev.toLowerCase()}`});
-  $('#e-car').value=carLabel()+(VS.veh.vin&&!VS.veh.sample?` (VIN ${VS.veh.vin})`:'');$('#e-svc').value='Collision repair';
-  $('#e-msg').value='Damage I marked in 3D:\n'+lines.join('\n')+'\nBallpark from the site: '+$('#qSum').textContent;
+  $('#e-car').value=VS.veh.sample?'':carLabel()+(VS.veh.vin?` (VIN ${VS.veh.vin})`:'');$('#e-svc').value='Collision repair';
+  $('#e-msg').value='Airbags went off: '+VS.airbags+'\nDamage I marked in 3D:\n'+lines.join('\n')+'\nBallpark from the site: '+$('#qSum').textContent;
   track('send_quote',{parts:lines.length});const qt=quoteLines();logData({t:'quote',n:qt.length,lo:qt.reduce((s,q)=>s+q.lo,0),hi:qt.reduce((s,q)=>s+q.hi,0)});VS.leadSrc='quote';location.hash='#contact';toast('Your damage list is in the estimate form. Add your name and phone.');
 });
 $$('#lookup .seg button').forEach(b=>b.addEventListener('click',()=>{$$('#lookup .seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#fVin').hidden=b.dataset.lk!=='vin';$('#fPlate').hidden=b.dataset.lk!=='plate';$('#fYmm').hidden=b.dataset.lk!=='ymm'}));
@@ -748,9 +776,10 @@ const ASSESS_PROMPT=`You are a senior collision-repair estimator. The photos sho
 
 Parts you may name (use the id exactly):
 fbump front bumper, hood, head headlights, wind windshield, roof, fendD driver front fender, fendP passenger front fender, doorD driver door, doorP passenger door, mirD driver mirror, mirP passenger mirror, qD driver rear quarter panel, qP passenger rear quarter panel, trunk trunk or hatch, tail taillights, rbump rear bumper, wheels wheels or tires.
+Inside the car: dash dashboard, screen infotainment screen, steer steering wheel, airbag airbags, seatD driver seat, seatP passenger seat, belts seat belts, floor carpet and floor.
 In the US the driver side is the vehicle's left side. If you cannot tell the side, pick the more likely one and lower your confidence.
 
-Damage types (use exactly): Scratch, Dent, Crack or broken, Paint damage, Missing piece.
+Damage types (use exactly): Scratch, Dent, Crack or broken, Paint damage, Missing piece. Inside the car use: Scratch or scuff, Cracked or broken, Stained or burned, Torn or cut, Not working, Deployed (airbags), Water damage.
 
 Severity (use exactly):
 Minor = cosmetic only: scratches, scuffs, chips, small dents, panel shape intact, nothing cracked. Usually repaired, often paintless dent removal or touch-up.
@@ -799,7 +828,7 @@ const Snap=(()=>{
     if(!j||typeof j!=='object')return null;const out={usable:!!j.usable,reason:String(j.reason||'').slice(0,200),vehicle:String(j.vehicle||'').slice(0,60),
       drivable:j.drivable!==false,photo_tip:String(j.photo_tip||'').slice(0,200),damages:[]};const seen=new Set();
     for(const d of Array.isArray(j.damages)?j.damages:[]){const p=PARTS.find(x=>x.id===d.part);if(!p||seen.has(p.id))continue;seen.add(p.id);
-      out.damages.push({part:p.id,damage:DMG.includes(d.damage)?d.damage:'Dent',severity:SEVN[d.severity]?d.severity:'Moderate',
+      out.damages.push({part:p.id,damage:ALLDMG().includes(d.damage)?d.damage:(p.inside?dmgsFor(p)[0]:'Dent'),severity:SEVN[d.severity]?d.severity:'Moderate',
         confidence:Math.max(0,Math.min(1,+d.confidence||.5)),note:String(d.note||'').slice(0,180)});if(out.damages.length>=8)break}
     out.damages.sort((a,b)=>SEVN[b.severity]-SEVN[a.severity]);
     out.overall=SEVN[j.overall]?j.overall:(out.damages[0]||{}).severity||'Minor';
@@ -862,14 +891,14 @@ route();
 
 const View=(()=>{
   if(typeof THREE==='undefined'){$('#vload').textContent='3D view isn’t available on this device.';return{scan(){},reveal(){},pick(id){VS.sel=id;renderSheet();renderQuote()}}}
-  const box=$('#viewer'),can=$('#vcan'),hsl=$('#hsl');let r2=null,sc,cam,car,meshes=[],paintMats=[],C=new THREE.Vector3(),F=new THREE.Vector3(),Lf=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0),len=4.4,hgt=1.2,wid=1.9;
+  const box=$('#viewer'),can=$('#vcan'),hsl=$('#hsl');let r2=null,sc,cam,car,meshes=[],imeshes=[],inside=false,paintMats=[],C=new THREE.Vector3(),F=new THREE.Vector3(),Lf=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0),len=4.4,hgt=1.2,wid=1.9;
   let hovT=0,az=.9,el=.2,dist=0,tw=null,drag=null,idle=true,visible=false,hover=null,dirty=true,ready=false,scanT=0;
   const HL={uMin:{value:[]},uMax:{value:[]},uOn:{value:new Array(8).fill(0)},uT:{value:0}};
   for(let i=0;i<8;i++){HL.uMin.value.push(new THREE.Vector3(1e5,1e5,1e5));HL.uMax.value.push(new THREE.Vector3(-1e5,-1e5,-1e5))}
-  const patch=sh=>{Object.assign(sh.uniforms,HL);
+  const patch=function(sh){Object.assign(sh.uniforms,HL);sh.uniforms.uMask=this.userData.mask||(this.userData.mask={value:1});
     sh.vertexShader='varying vec3 vHW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvHW=(modelMatrix*vec4(transformed,1.0)).xyz;');
-    sh.fragmentShader='varying vec3 vHW;\nuniform vec3 uMin[8];uniform vec3 uMax[8];uniform float uOn[8];uniform float uT;\n'+sh.fragmentShader.replace('#include <dithering_fragment>',`#include <dithering_fragment>
-      float hz=0.0;for(int i=0;i<8;i++){vec3 a=step(uMin[i],vHW)*step(vHW,uMax[i]);hz=max(hz,a.x*a.y*a.z*uOn[i]);}
+    sh.fragmentShader='varying vec3 vHW;\nuniform vec3 uMin[8];uniform vec3 uMax[8];uniform float uOn[8];uniform float uT;uniform float uMask;\n'+sh.fragmentShader.replace('#include <dithering_fragment>',`#include <dithering_fragment>
+      float hz=0.0;for(int i=0;i<8;i++){vec3 a=step(uMin[i],vHW)*step(vHW,uMax[i]);hz=max(hz,a.x*a.y*a.z*uOn[i]);}hz*=uMask;
       float pul=0.6+0.4*sin(uT*4.0);float scan=0.7+0.3*step(0.55,fract(vHW.y*26.0-uT*1.2));vec3 hc=vec3(0.22,0.62,1.0);
       gl_FragColor.rgb=mix(gl_FragColor.rgb,hc*(0.75+0.5*pul)*scan+gl_FragColor.rgb*0.2,clamp(hz*(0.45+0.3*pul),0.0,1.0));`)};
   const chain=o=>{let x=o;while(x&&x!==car){if(/^(Body|Wheel|Interior|Engine|Axles|License)/.test(x.name))return x.name;x=x.parent}return''};
@@ -883,7 +912,8 @@ const View=(()=>{
     car.traverse(o=>{if(o.name==='License Plate'||o.name==='InteriorSteeringEmblem')o.visible=false;
       if(o.isMesh&&o.material){o.castShadow=true;const m=o.material.clone();const n=chain(o);
         if(m.name==='Paint 1 Carmine'){m.color.set('#6a0812');tunePaint(m);paintMats.push(m)}else if(m.name==='Paint 2 Carmine')tunePaint(m);
-        if(!/^(Interior|Engine|Axles)/.test(n)){m.onBeforeCompile=patch;m.customProgramCacheKey=()=>'hl';meshes.push(o)}
+        if(!/^(Interior|Engine|Axles)/.test(n)){m.onBeforeCompile=patch;m.customProgramCacheKey=()=>'hl';meshes.push(o);o.userData.op={t:m.transparent,o:m.opacity,d:m.depthWrite}}
+        else if(/^Interior/.test(n)){m.onBeforeCompile=patch;m.customProgramCacheKey=()=>'hl';m.userData.mask={value:0};o.userData.cn=n;imeshes.push(o)}
         o.material=m}});
     const b=new THREE.Box3().setFromObject(car),s=b.getSize(new THREE.Vector3()),k=4.4/Math.max(s.x,s.z);car.scale.multiplyScalar(k);
     b.setFromObject(car);const c=b.getCenter(new THREE.Vector3());car.position.sub(new THREE.Vector3(c.x,b.min.y,c.z));sc.add(car);car.updateMatrixWorld(true);
@@ -895,6 +925,10 @@ const View=(()=>{
     /* boxes and label anchors for every part */
     const rc=new THREE.Raycaster();
     PARTS.forEach(p=>{p.boxes=[];
+      if(p.inside){let bx=null;car.traverse(o=>{if(o.isMesh&&p.mesh.test(chain(o))){const b=new THREE.Box3().setFromObject(o);bx=bx?bx.union(b):b}});
+        if(!bx){p.anchors=[];return}
+        if(p.half){const ax=Math.abs(Lf.x)>Math.abs(Lf.z)?'x':'z',mid=C[ax],s=Lf[ax]*p.half>0?1:-1;if(s>0)bx.min[ax]=Math.max(bx.min[ax],mid);else bx.max[ax]=Math.min(bx.max[ax],mid)}
+        p.boxes=[bx.expandByScalar(len*.004)];const ce=bx.getCenter(new THREE.Vector3());ce.y=bx.max.y;p.anchors=[{p:ce,d:UP.clone()}];return}
       if(p.mesh){const groups={};car.traverse(o=>{if(!o.isMesh)return;const n=chain(o);if(!p.mesh.test(n))return;const bx=new THREE.Box3().setFromObject(o),ce=bx.getCenter(new THREE.Vector3());
           if(p.side&&sideOf(ce)!==p.side)return;const key=p.multi?n.match(p.mesh)[0]:'one';(groups[key]=groups[key]||new THREE.Box3()).union(bx)});
         Object.values(groups).forEach(g=>p.boxes.push(g.expandByScalar(len*.006)))}
@@ -909,34 +943,45 @@ const View=(()=>{
         const hit=rc.intersectObjects(meshes,false).find(h=>bx.clone().expandByScalar(len*.04).containsPoint(h.point));
         return{p:hit?hit.point.clone().addScaledVector(d,len*.01):ce,d}});
     });
-    hsl.innerHTML=PARTS.map(p=>`<button class="hs hid" data-id="${p.id}" aria-label="${esc(p.name)}"><i></i><span>${esc(p.short||p.name)}</span></button>`).join('');
+    PARTS.filter(p=>p.at).forEach(p=>{const t=PARTS.find(x=>x.id===p.at);if(t&&t.anchors&&t.anchors[0]){const q=t.anchors[0].p.clone();q.addScaledVector(F,len*.05);p.anchors=[{p:q,d:UP.clone()}];if(!p.boxes.length)p.boxes=t.boxes}});
+    hsl.innerHTML=PARTS.filter(p=>p.anchors&&p.anchors.length).map(p=>`<button class="hs hid" data-id="${p.id}" aria-label="${esc(p.name)}"><i></i><span>${esc(p.short||p.name)}</span></button>`).join('');
     $('#vload').remove();ready=true;size2();idle=true;loop();reveal();
   }
-  function size2(){if(!r2)return;const w=box.clientWidth,h=box.clientHeight;r2.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();dist=len*(cam.aspect<1.4?1.95:2.25)*Math.max(1,1.15/cam.aspect);dirty=true}
+  function size2(){if(!r2)return;const w=box.clientWidth,h=box.clientHeight;r2.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();dist=len*(cam.aspect<1.4?1.95:2.25)*Math.max(1,1.15/cam.aspect)*(inside?.82:1);dirty=true}
+  /* Inside: the body turns see-through so the cabin shows, and the camera looks down into it */
+  function setMode(on,fly=true){if(on===inside||!ready)return;inside=on;
+    meshes.forEach(o=>{const m=o.material,op=o.userData.op;if(!op)return;if(on){m.transparent=true;m.opacity=/Glass|Window/i.test(m.name)?.03:.06;m.depthWrite=false}else{m.transparent=op.t;m.opacity=op.o;m.depthWrite=op.d}m.needsUpdate=true});
+    $$('#vmode button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.m==='in')===on));box.classList.toggle('inside',on);
+    size2();if(fly)tw={a0:az,a1:az,e0:el,e1:on?1.08:.2,t0:performance.now(),dur:R?1:700};hover=null;setHL();idle=false}
   function setHL(){for(let i=0;i<8;i++)HL.uOn.value[i]=0;let k=0;
     const put=(id,s)=>{const p=PARTS.find(x=>x.id===id);if(!p)return;p.boxes.forEach(b=>{if(k<8){HL.uMin.value[k].copy(b.min);HL.uMax.value[k].copy(b.max);HL.uOn.value[k]=s;k++}})};
-    if(VS.sel)put(VS.sel,1);if(hover&&hover!==VS.sel)put(hover,.45);dirty=true}
+    if(VS.sel)put(VS.sel,1);if(hover&&hover!==VS.sel)put(hover,.45);
+    const lit=[VS.sel,hover].map(id=>PARTS.find(x=>x.id===id)).filter(p=>p&&p.inside).map(p=>PARTS.find(x=>x.id===p.at)||p);
+    imeshes.forEach(o=>{const mk=o.material.userData.mask;if(mk)mk.value=lit.some(p=>p.mesh.test(o.userData.cn))?1:0});
+    dirty=true}
   function pickAt(cx,cy){
     const r=can.getBoundingClientRect(),m=new THREE.Vector2((cx-r.left)/r.width*2-1,-(cy-r.top)/r.height*2+1),rc=new THREE.Raycaster();rc.setFromCamera(m,cam);
+    if(inside){const hi=rc.intersectObjects(imeshes,false)[0];if(!hi)return null;const ni=chain(hi.object),pi=hi.point;
+      for(const p of PARTS){if(!p.inside||p.nopick||!p.mesh.test(ni))continue;if(p.half&&sideOf(pi)!==p.half)continue;return p.id}return null}
     const h=rc.intersectObjects(meshes,false)[0];if(!h)return null;const n=chain(h.object),pt=h.point;
     for(const p of PARTS){if(p.mesh&&p.mesh.test(n)){if(p.side&&sideOf(pt)!==p.side)continue;return p.id}}
     let best=null,bv=1e9;PARTS.forEach(p=>{if(!p.zone)return;p.boxes.forEach(b=>{if(b.containsPoint(pt)){const s=b.getSize(new THREE.Vector3()),vol=s.x*s.y*s.z;if(vol<bv){bv=vol;best=p.id}}})});
     return best;
   }
-  function select(id,fly){VS.sel=id;if(id&&!VS.quote[id]){VS.dmg='Dent';VS.sev='Moderate'}setHL();renderSheet();renderQuote();
+  function select(id,fly){const sp=PARTS.find(x=>x.id===id);if(sp)setMode(!!sp.inside,false);VS.sel=id;if(id&&!VS.quote[id]){VS.dmg=sp&&sp.inside?dmgsFor(sp)[0]:'Dent';VS.sev='Moderate'}setHL();renderSheet();renderQuote();
     $$('.hs').forEach(h=>h.classList.toggle('on',h.dataset.id===id));
     if(id&&fly!==false){const p=PARTS.find(x=>x.id===id);let best=p.anchors[0];const cdir=camDir();p.anchors.forEach(a=>{if(a.d.dot(cdir)>best.d.dot(cdir))best=a});
-      const d=best.d,top=d.y>.6,ta=top?az:Math.atan2(d.dot(Lf),d.dot(F))+.32,te=top?.85:(d.y>.15?.35:.18);
+      const d=best.d,top=d.y>.6,ta=top?az:Math.atan2(d.dot(Lf),d.dot(F))+.32,te=sp&&sp.inside?1.08:top?.85:(d.y>.15?.35:.18);
       let da=ta-az;da=Math.atan2(Math.sin(da),Math.cos(da));tw={a0:az,a1:az+da,e0:el,e1:te,t0:performance.now(),dur:R?1:900}}
     idle=false;if(id&&innerWidth<=980)$('#sheet').scrollIntoView({behavior:R?'auto':'smooth',block:'start'});
   }
   function camDir(){return cam.position.clone().sub(C).normalize()}
-  function placeCam(){const ce=C.clone().setY(hgt*.42);const p=F.clone().multiplyScalar(Math.cos(az)).addScaledVector(Lf,Math.sin(az)).multiplyScalar(Math.cos(el)*dist);p.y=Math.sin(el)*dist;cam.position.copy(ce).add(p);cam.lookAt(ce)}
+  function placeCam(){const ce=C.clone().setY(hgt*(inside?.3:.42));const p=F.clone().multiplyScalar(Math.cos(az)).addScaledVector(Lf,Math.sin(az)).multiplyScalar(Math.cos(el)*dist);p.y=Math.sin(el)*dist;cam.position.copy(ce).add(p);cam.lookAt(ce)}
   const pv=new THREE.Vector3();
   function labels(){
     const w=box.clientWidth,h=box.clientHeight,cd=camDir(),list=[];
     $$('.hs').forEach(el=>{const p=PARTS.find(x=>x.id===el.dataset.id);let best=null,bd=-2;p.anchors.forEach(a=>{const d=a.d.dot(cd);if(d>bd){bd=d;best=a}});
-      const show=bd>.12&&scanT<=0;el.classList.toggle('hid',!show);if(!show)return;
+      const show=(p.inside?inside&&bd>-.2:!inside&&bd>.12)&&scanT<=0;el.classList.toggle('hid',!show);if(!show)return;
       pv.copy(best.p).project(cam);const x=(pv.x+1)/2*w,y=(1-pv.y)/2*h;el.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
       if(!el._w)el._w=el.offsetWidth||90;list.push({el,x,y,w:el._w,s:(el.dataset.id===VS.sel?9:0)+bd})});
     /* keep labels from piling up: the most head-on part keeps its text, the rest show just a dot */
@@ -957,7 +1002,7 @@ const View=(()=>{
   can.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,a:az,e:el,t:performance.now(),moved:false,id:e.pointerId};tw=null;idle=false});
   addEventListener('pointermove',e=>{
     if(drag&&e.pointerId===drag.id){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)>6||Math.abs(dy)>6){drag.moved=true;can.classList.add('drag')}
-      if(drag.moved){az=drag.a-dx*.008;if(e.pointerType!=='touch')el=Math.max(.04,Math.min(1.15,drag.e+dy*.006))}return}
+      if(drag.moved){az=drag.a-dx*.008;if(e.pointerType!=='touch')el=Math.max(.04,Math.min(inside?1.4:1.15,drag.e+dy*.006))}return}
     if(e.target===can&&e.pointerType==='mouse'&&ready&&performance.now()-hovT>90){hovT=performance.now();const id=pickAt(e.clientX,e.clientY);if(id!==hover){hover=id;can.classList.toggle('pt',!!id);setHL()}}
   });
   addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;can.classList.remove('drag');
@@ -966,6 +1011,7 @@ const View=(()=>{
   can.addEventListener('pointerleave',()=>{if(hover){hover=null;can.classList.remove('pt');setHL()}});
   hsl.addEventListener('click',e=>{const b=e.target.closest('.hs');if(b)select(b.dataset.id)});
   $('#pchips').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b&&ready)select(b.dataset.id)});
+  $('#vmode').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b&&ready){select(null,false);setMode(b.dataset.m==='in')}});
   $('#paints').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;$$('#paints button').forEach(x=>x.setAttribute('aria-pressed',x===b));paintMats.forEach(m=>m.color.set(b.dataset.c))});
   function scan(on,msg){const s=$('#vscan');s.textContent=msg||'Reading your VIN…';s.classList.toggle('on',on)}
   function reveal(){if(!ready)return;scanT=R?0:.9;select(null,false);tw={a0:az,a1:az+(R?0:Math.PI*1.25),e0:el,e1:.2,t0:performance.now(),dur:R?1:1600}}
