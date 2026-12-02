@@ -1,4 +1,4 @@
-# Top Level Collision website (TREMAX Digital)
+# Top Level Collision website (TREMAX Digital Enterprise)
 
 Static site for an auto body shop in Queens Village, NY. No build step and no framework: plain HTML, CSS and JavaScript.
 

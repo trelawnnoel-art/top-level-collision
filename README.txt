@@ -1,4 +1,4 @@
-TOP LEVEL COLLISION - website by TREMAX Digital
+TOP LEVEL COLLISION - website by TREMAX Digital Enterprise
 
 FILES
   index.html    the website
