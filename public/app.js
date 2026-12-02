@@ -626,11 +626,23 @@ function renderSheet(){
   const t=tipFor(p,VS.dmg,VS.sev);$('#pTip').hidden=!t;$('#pTip').textContent=t;
   $('#addQ').textContent=q?'Update my quote':'Add to my quote';$('#rmQ').hidden=!q;
 }
+/* where the parts come from: shown with every quote */
+function partsInfo(){const d=document.createElement('details');d.className='psrc';
+  const src=(CONFIG.PARTS_SOURCES||[]).filter(Boolean);
+  d.innerHTML=`<summary>Where the parts come from</summary>
+    <p>The price covers parts, paint and labor. A shop can use three kinds of parts:</p>
+    <ul><li><b>New from the carmaker (OEM)</b><span>Same part your car came with. Exact fit, costs the most.</span></li>
+    <li><b>Certified aftermarket</b><span>Made by another company to match. Look for a quality certification like CAPA. Usually costs less.</span></li>
+    <li><b>Recycled original</b><span>A used OEM part from the same model. Factory fit for less, common for doors, mirrors and lights.</span></li></ul>
+    <p>On insurance claims, your policy decides which kinds it pays for. Ask us what yours covers.</p>
+    <p class="srcs"></p>`;
+  d.querySelector('.srcs').textContent=src.length?'We order from: '+src.join(' · '):'We order from local dealers and trusted parts suppliers, and tell you which kind each part is before we start.';
+  return d}
 function renderQuote(){
   const ids=Object.keys(VS.quote);let lo=0,hi=0;
   $('#qList').innerHTML=ids.length?ids.map(id=>{const p=PARTS.find(x=>x.id===id),q=VS.quote[id],[a,b]=estimate(p,q.dmg,q.sev);lo+=a;hi+=b;
     return`<div class="qrow"><div>${esc(p.name)}<small>${esc(q.dmg)} · ${esc(q.sev.toLowerCase())}</small></div><div style="display:flex;gap:6px;align-items:flex-start"><b>${money(a)}–${money(b)}</b><button class="qx" data-rm="${id}" aria-label="Remove ${esc(p.name)}">×</button></div></div>`}).join(''):'<p class="empty">Nothing added yet. Tap a damaged part to start.</p>';
-  $('#qTot').hidden=$('#qActs').hidden=$('#qBag').hidden=!ids.length;$('#qSum').textContent=money(lo)+'–'+money(hi);
+  $('#qTot').hidden=$('#qActs').hidden=$('#qBag').hidden=!ids.length;if(ids.length&&!$('#quote .psrc'))$('#qActs').after(partsInfo());const ps=$('#quote .psrc');if(ps)ps.hidden=!ids.length;$('#qSum').textContent=money(lo)+'–'+money(hi);
   $$('.hs').forEach(h=>h.classList.toggle('added',!!VS.quote[h.dataset.id]));
   $$('#pchips button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===VS.sel));
 }
@@ -641,7 +653,8 @@ $('#sev').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!
 $('#addQ').addEventListener('click',()=>{if(!VS.sel)return;track('add_to_quote',{part:VS.sel,severity:VS.sev});logData({t:'part',part:VS.sel,dmg:VS.dmg,sev:VS.sev});const had=!!VS.quote[VS.sel];VS.quote[VS.sel]={dmg:VS.dmg,sev:VS.sev};renderSheet();renderQuote();toast(had?'Quote updated':PARTS.find(p=>p.id===VS.sel).name+' added to your quote')});
 $('#rmQ').addEventListener('click',()=>{delete VS.quote[VS.sel];renderSheet();renderQuote()});
 $('#qList').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;delete VS.quote[b.dataset.rm];renderSheet();renderQuote()});
-$('#qClear').addEventListener('click',()=>{VS.quote={};renderSheet();renderQuote()});
+$('#qClear').addEventListener('click',()=>{VS.quote={};renderSheet();renderQuote();View.beforeAfter(false)});
+$('#qBA').addEventListener('click',()=>{View.beforeAfter(true);$('#viewer').scrollIntoView({behavior:R?'auto':'smooth',block:'center'})});
 /* "Did any airbags go off?" must be answered before a quote or estimate request goes to the shop */
 function setBags(v){VS.airbags=v;$$('input[name=qbag],input[name=airbags]').forEach(i=>i.checked=i.value===v);
   $$('.bagq').forEach(f=>{f.classList.remove('bad');f.querySelector('.bagw').hidden=v!=='Yes'});$('#qBagErr').hidden=true;
@@ -787,9 +800,9 @@ Moderate = larger dents or creases, deep scratches through the paint, a cracked 
 Major = a panel crushed, torn or pushed in, several panels hit, panel gaps out of line, shattered glass, a bent wheel, airbags out, leaking fluid, or possible frame or suspension damage. Usually parts replaced and a frame check.
 
 Reply with only this JSON:
-{"usable":true,"reason":"","vehicle":"short description, e.g. red sedan","overall":"Minor|Moderate|Major","drivable":true,"damages":[{"part":"fbump","damage":"Dent","severity":"Moderate","confidence":0.8,"note":"one short plain sentence a customer understands"}],"photo_tip":"one short tip for better photos, or empty"}
+{"usable":true,"reason":"","vehicle":"short description, e.g. red sedan","overall":"Minor|Moderate|Major","drivable":true,"damages":[{"part":"fbump","damage":"Dent","severity":"Moderate","confidence":0.8,"note":"one short plain sentence a customer understands","photo":1,"box":[0.42,0.55,0.2,0.15]}],"photo_tip":"one short tip for better photos, or empty"}
 
-Rules: usable is false (with a short reason, and damages empty) when the photos do not show a vehicle, are too dark or blurry, or show no damage you can rate. List each part once, at most 8 items, the worst first. Set drivable to false for airbags out, leaking fluid, a bent wheel, a broken headlight or taillight, glass that blocks the view, or parts hanging off. Base everything only on what is visible; never guess hidden damage, but note when it is likely.`;
+Rules: usable is false (with a short reason, and damages empty) when the photos do not show a vehicle, are too dark or blurry, or show no damage you can rate. List each part once, at most 8 items, the worst first. For each, photo is the number of the photo (1 = first) that shows it best, and box is [left, top, width, height] of the damaged area in that photo as fractions from 0 to 1; leave box out if you cannot place it. Set drivable to false for airbags out, leaking fluid, a bent wheel, a broken headlight or taillight, glass that blocks the view, or parts hanging off. Base everything only on what is visible; never guess hidden damage, but note when it is likely.`;
 /* ASSESS_PROMPT_END */
 const Snap=(()=>{
   const MAX=4,files=[],SEVN={Minor:1,Moderate:2,Major:3};
@@ -824,12 +837,17 @@ const Snap=(()=>{
     const s=await sampleP;if(!s)throw{code:'off'};
     return await s.json(ASSESS_PROMPT,{images:blobs,signal});
   }
+  /* where the AI says the damage is: keep it only if it's a sensible box inside a real photo */
+  function spot(d){const ph=Math.round(+d.photo),b=Array.isArray(d.box)?d.box.map(Number):null;
+    if(!(ph>=1&&ph<=files.length)||!b||b.length!==4||b.some(v=>!isFinite(v)))return{};
+    let[x,y,w,h]=b;if(x<-.02||y<-.02||w<=.01||h<=.01||x+w>1.05||y+h>1.05)return{};x=Math.max(0,x);y=Math.max(0,y);w=Math.min(1-x,w);h=Math.min(1-y,h);
+    return{photo:ph,box:[x,y,w,h]}}
   function clean(j){ /* never trust the AI's shape: keep only known parts, types and levels */
     if(!j||typeof j!=='object')return null;const out={usable:!!j.usable,reason:String(j.reason||'').slice(0,200),vehicle:String(j.vehicle||'').slice(0,60),
       drivable:j.drivable!==false,photo_tip:String(j.photo_tip||'').slice(0,200),damages:[]};const seen=new Set();
     for(const d of Array.isArray(j.damages)?j.damages:[]){const p=PARTS.find(x=>x.id===d.part);if(!p||seen.has(p.id))continue;seen.add(p.id);
       out.damages.push({part:p.id,damage:ALLDMG().includes(d.damage)?d.damage:(p.inside?dmgsFor(p)[0]:'Dent'),severity:SEVN[d.severity]?d.severity:'Moderate',
-        confidence:Math.max(0,Math.min(1,+d.confidence||.5)),note:String(d.note||'').slice(0,180)});if(out.damages.length>=8)break}
+        confidence:Math.max(0,Math.min(1,+d.confidence||.5)),note:String(d.note||'').slice(0,180),...spot(d)});if(out.damages.length>=8)break}
     out.damages.sort((a,b)=>SEVN[b.severity]-SEVN[a.severity]);
     out.overall=SEVN[j.overall]?j.overall:(out.damages[0]||{}).severity||'Minor';
     if(out.damages.length&&SEVN[out.overall]<SEVN[out.damages[0].severity])out.overall=out.damages[0].severity;
@@ -846,20 +864,27 @@ const Snap=(()=>{
     const ht=el('div');ht.append(el('span','eyebrow','Overall'),el('h3','',r.overall+' damage'),el('p','',(r.vehicle?r.vehicle.charAt(0).toUpperCase()+r.vehicle.slice(1)+' · ':'')+r.damages.length+' spot'+(r.damages.length>1?'s':'')+' found'));
     head.append(ht,m);box.append(head);
     if(!r.drivable){const w=el('div','warn');w.append(el('b','','It may not be safe to drive. '),document.createTextNode('We tow 24 hours: '));const a=el('a','','929-405-1111');a.href='tel:+19294051111';w.append(a);box.append(w)}
+    const marked=r.damages.map((d,i)=>({...d,n:i+1})).filter(d=>d.box);
+    if(marked.length){const fig=el('div','snfigs');
+      [...new Set(marked.map(d=>d.photo))].forEach(ph=>{const f=el('figure','snfig'),wrap=el('div','snimg'),im=new Image();im.src=files[ph-1].url;im.alt='Your photo '+ph+' with the damage marked';wrap.append(im);
+        marked.filter(d=>d.photo===ph).forEach(d=>{const b=el('span','snbox s'+SEVN[d.severity]);const[x,y,w,h]=d.box;b.style.cssText=`left:${x*100}%;top:${y*100}%;width:${w*100}%;height:${h*100}%`;b.append(el('i','',String(d.n)));wrap.append(b)});
+        f.append(wrap,el('figcaption','','Photo '+ph+' · marked by AI, boxes are approximate'));fig.append(f)});
+      box.append(fig)}
     let lo=0,hi=0;const ul=el('div','snlist');
-    r.damages.forEach(d=>{const p=PARTS.find(x=>x.id===d.part),[a,b]=estimate(p,d.damage,d.severity);lo+=a;hi+=b;
+    r.damages.forEach((d,di)=>{const p=PARTS.find(x=>x.id===d.part),[a,b]=estimate(p,d.damage,d.severity);lo+=a;hi+=b;
       const row=el('div','snrow'),l=el('div'),rt=el('div','snr');
-      const t=el('div','snt');t.append(el('b','',p.name),el('span','chip s'+SEVN[d.severity],d.severity));
+      const t=el('div','snt');if(d.box)t.append(el('span','snnum s'+SEVN[d.severity],String(di+1)));t.append(el('b','',p.name),el('span','chip s'+SEVN[d.severity],d.severity));
       l.append(t,el('small','',d.damage+' · '+sure(d.confidence)));if(d.note)l.append(el('p','',d.note));
       const show=el('button','lk','Show in 3D');show.type='button';show.onclick=()=>{View.pick(d.part);if(!VS.quote[d.part]){VS.dmg=d.damage;VS.sev=d.severity;renderSheet()}$('#viewer').scrollIntoView({behavior:R?'auto':'smooth',block:'center'})};
       rt.append(el('b','',money(a)+'–'+money(b)),show);row.append(l,rt);ul.append(row)});
     box.append(ul);
-    const tot=el('div','sntot');tot.append(el('span','','Sample estimate'),el('b','',money(lo)+'–'+money(hi)));box.append(tot);
+    const tot=el('div','sntot');tot.append(el('span','','Sample estimate'),el('b','',money(lo)+'–'+money(hi)));box.append(tot);box.append(partsInfo());
     const acts=el('div','snacts');const add=el('button','btn','Add all to my 3D quote');add.type='button';
     add.onclick=()=>{r.damages.forEach(d=>VS.quote[d.part]={dmg:d.damage,sev:d.severity});VS.sel=r.damages[0].part;renderSheet();renderQuote();View.pick(r.damages[0].part);
       track('photo_check_add',{parts:r.damages.length});toast('Added to your quote. Adjust anything on the 3D car.');$('#viewer').scrollIntoView({behavior:R?'auto':'smooth',block:'center'})};
     const send=el('button','btn red','Send photos to the shop');send.type='button';send.onclick=()=>sendToShop(r);
-    acts.append(send,add);box.append(acts);
+    const ba=el('button','btn out','See it repaired in 3D');ba.type='button';ba.onclick=()=>{r.damages.forEach(d=>VS.quote[d.part]={dmg:d.damage,sev:d.severity});renderQuote();View.beforeAfter(true);$('#viewer').scrollIntoView({behavior:R?'auto':'smooth',block:'center'})};
+    acts.append(send,add,ba);box.append(acts);
     box.append(el('p','fine','A ballpark from photos only, made by AI. Damage often hides behind bumpers and panels, so your real price comes after the shop looks at the car.'+(r.photo_tip?' Tip: '+r.photo_tip:'')));
   }
   function sendToShop(r){
@@ -890,17 +915,31 @@ renderVehicle();renderSheet();renderQuote();
 route();
 
 const View=(()=>{
-  if(typeof THREE==='undefined'){$('#vload').textContent='3D view isn’t available on this device.';return{scan(){},reveal(){},pick(id){VS.sel=id;renderSheet();renderQuote()}}}
+  if(typeof THREE==='undefined'){$('#vload').textContent='3D view isn’t available on this device.';return{scan(){},reveal(){},beforeAfter(){toast('The 3D view isn’t available on this device.')},pick(id){VS.sel=id;renderSheet();renderQuote()}}}
   const box=$('#viewer'),can=$('#vcan'),hsl=$('#hsl');let r2=null,sc,cam,car,meshes=[],imeshes=[],inside=false,paintMats=[],C=new THREE.Vector3(),F=new THREE.Vector3(),Lf=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0),len=4.4,hgt=1.2,wid=1.9;
   let hovT=0,az=.9,el=.2,dist=0,tw=null,drag=null,idle=true,visible=false,hover=null,dirty=true,ready=false,scanT=0;
   const HL={uMin:{value:[]},uMax:{value:[]},uOn:{value:new Array(8).fill(0)},uT:{value:0}};
   for(let i=0;i<8;i++){HL.uMin.value.push(new THREE.Vector3(1e5,1e5,1e5));HL.uMax.value.push(new THREE.Vector3(-1e5,-1e5,-1e5))}
-  const patch=function(sh){Object.assign(sh.uniforms,HL);sh.uniforms.uMask=this.userData.mask||(this.userData.mask={value:1});
-    sh.vertexShader='varying vec3 vHW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvHW=(modelMatrix*vec4(transformed,1.0)).xyz;');
-    sh.fragmentShader='varying vec3 vHW;\nuniform vec3 uMin[8];uniform vec3 uMax[8];uniform float uOn[8];uniform float uT;uniform float uMask;\n'+sh.fragmentShader.replace('#include <dithering_fragment>',`#include <dithering_fragment>
+  /* before & after: dents and scuffs drawn inside each damaged part, fading out as uFix goes 0 -> 1 */
+  const DM={dMin:{value:[]},dMax:{value:[]},dAmt:{value:new Array(8).fill(0)},dTyp:{value:new Array(8).fill(0)},uFix:{value:1},uDent:{value:0}};
+  for(let i=0;i<8;i++){DM.dMin.value.push(new THREE.Vector3(1e5,1e5,1e5));DM.dMax.value.push(new THREE.Vector3(-1e5,-1e5,-1e5))}
+  const patch=function(sh){Object.assign(sh.uniforms,HL,DM);sh.uniforms.uMask=this.userData.mask||(this.userData.mask={value:1});
+    sh.vertexShader='varying vec3 vHW;\nuniform vec3 dMin[8];uniform vec3 dMax[8];uniform float dAmt[8];uniform float dTyp[8];uniform float uFix;uniform float uDent;\n'+sh.vertexShader
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+        vec3 wP0=(modelMatrix*vec4(transformed,1.0)).xyz;float dd=0.0;
+        for(int i=0;i<8;i++){vec3 a=step(dMin[i],wP0)*step(wP0,dMax[i]);dd=max(dd,a.x*a.y*a.z*dAmt[i]*dTyp[i]);}
+        float rip=smoothstep(-0.2,1.0,sin(wP0.x*9.0+0.4)*sin(wP0.y*11.0+1.3)*sin(wP0.z*8.0+0.7));
+        transformed-=objectNormal*dd*rip*(1.0-uFix)*uDent;`)
+      .replace('#include <project_vertex>','#include <project_vertex>\nvHW=(modelMatrix*vec4(transformed,1.0)).xyz;');
+    sh.fragmentShader='varying vec3 vHW;\nuniform vec3 uMin[8];uniform vec3 uMax[8];uniform float uOn[8];uniform float uT;uniform float uMask;uniform vec3 dMin[8];uniform vec3 dMax[8];uniform float dAmt[8];uniform float uFix;\n'+sh.fragmentShader.replace('#include <dithering_fragment>',`#include <dithering_fragment>
       float hz=0.0;for(int i=0;i<8;i++){vec3 a=step(uMin[i],vHW)*step(vHW,uMax[i]);hz=max(hz,a.x*a.y*a.z*uOn[i]);}hz*=uMask;
       float pul=0.6+0.4*sin(uT*4.0);float scan=0.7+0.3*step(0.55,fract(vHW.y*26.0-uT*1.2));vec3 hc=vec3(0.22,0.62,1.0);
-      gl_FragColor.rgb=mix(gl_FragColor.rgb,hc*(0.75+0.5*pul)*scan+gl_FragColor.rgb*0.2,clamp(hz*(0.45+0.3*pul),0.0,1.0));`)};
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,hc*(0.75+0.5*pul)*scan+gl_FragColor.rgb*0.2,clamp(hz*(0.45+0.3*pul),0.0,1.0));
+      float dz=0.0;for(int i=0;i<8;i++){vec3 b=step(dMin[i],vHW)*step(vHW,dMax[i]);dz=max(dz,b.x*b.y*b.z*dAmt[i]);}
+      float scr=step(0.94,fract(sin(dot(floor(vHW.xz*140.0+vHW.y*60.0),vec2(12.9898,78.233)))*43758.5453));
+      vec3 hurt=gl_FragColor.rgb*0.62+vec3(0.30,0.29,0.27)*scr;
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,hurt,dz*0.6*(1.0-uFix));
+      gl_FragColor.rgb+=hc*dz*sin(3.14159*uFix)*0.35;`)};
   const chain=o=>{let x=o;while(x&&x!==car){if(/^(Body|Wheel|Interior|Engine|Axles|License)/.test(x.name))return x.name;x=x.parent}return''};
   const sideOf=p=>Math.sign(p.clone().sub(C).dot(Lf))||1;
   function zoneBox(z){const[u0,u1,v0,v1,w0,w1]=z,b=new THREE.Box3(),p=new THREE.Vector3();
@@ -916,7 +955,7 @@ const View=(()=>{
         else if(/^Interior/.test(n)){m.onBeforeCompile=patch;m.customProgramCacheKey=()=>'hl';m.userData.mask={value:0};o.userData.cn=n;imeshes.push(o)}
         o.material=m}});
     const b=new THREE.Box3().setFromObject(car),s=b.getSize(new THREE.Vector3()),k=4.4/Math.max(s.x,s.z);car.scale.multiplyScalar(k);
-    b.setFromObject(car);const c=b.getCenter(new THREE.Vector3());car.position.sub(new THREE.Vector3(c.x,b.min.y,c.z));sc.add(car);car.updateMatrixWorld(true);
+    b.setFromObject(car);const c=b.getCenter(new THREE.Vector3());car.position.sub(new THREE.Vector3(c.x,b.min.y,c.z));sc.add(car);car.updateMatrixWorld(true);DM.uDent.value=4.4*.0045/k;
     const bb=new THREE.Box3().setFromObject(car),sz=bb.getSize(new THREE.Vector3());const lenX=sz.x>=sz.z;
     F.set(lenX?1:0,0,lenX?0:1);len=Math.max(sz.x,sz.z);wid=Math.min(sz.x,sz.z);hgt=sz.y;C.set(0,0,0);
     let hn=null;car.traverse(o=>{if(o.name==='BodyHeadlights')hn=o});if(hn&&new THREE.Box3().setFromObject(hn).getCenter(new THREE.Vector3()).dot(F)<0)F.negate();
@@ -1013,11 +1052,27 @@ const View=(()=>{
   $('#pchips').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b&&ready)select(b.dataset.id)});
   $('#vmode').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b&&ready){select(null,false);setMode(b.dataset.m==='in')}});
   $('#paints').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;$$('#paints button').forEach(x=>x.setAttribute('aria-pressed',x===b));paintMats.forEach(m=>m.color.set(b.dataset.c))});
+  /* Before & after on the 3D car: an illustration of the marked damage, then the repair */
+  let baOn=false,baAnim=null;
+  function baBoxes(){for(let i=0;i<8;i++){DM.dAmt.value[i]=0;DM.dTyp.value[i]=0}let k=0;
+    Object.keys(VS.quote).forEach(id=>{const p=PARTS.find(x=>x.id===id),q=VS.quote[id];if(!p||p.inside||!p.boxes)return;
+      const amt={Minor:.45,Moderate:.75,Major:1}[q.sev]||.7,typ=['Dent','Crack or broken','Missing piece'].includes(q.dmg)&&id!=='wheels'&&!p.glass?1:0;
+      p.boxes.forEach(b=>{if(k<8){DM.dMin.value[k].copy(b.min);DM.dMax.value[k].copy(b.max);DM.dAmt.value[k]=amt;DM.dTyp.value[k]=typ;k++}})});return k}
+  function setFix(v){DM.uFix.value=v;$('#vbaR').value=Math.round(v*100);$('#vbaT').textContent=v<.5?'Before':'After';dirty=true}
+  function beforeAfter(show){if(!ready)return;if(!show){baOn=false;cancelAnimationFrame(baAnim);DM.uFix.value=1;baBoxes();for(let i=0;i<8;i++)DM.dAmt.value[i]=0;$('#vba').hidden=true;box.classList.remove('ba');return}
+    if(!baBoxes()){toast('Add an outside part to your quote first, then see it repaired.');return}
+    baOn=true;setMode(false,false);select(null,false);$('#vba').hidden=false;box.classList.add('ba');setFix(0);
+    tw={a0:az,a1:az+(R?0:.6),e0:el,e1:.28,t0:performance.now(),dur:R?1:1000};idle=false;setTimeout(()=>baOn&&play(),R?0:1600)}
+  function play(){cancelAnimationFrame(baAnim);const t0=performance.now(),f0=DM.uFix.value>.98?0:DM.uFix.value,dur=R?1:2600;
+    const step=now=>{const k=Math.min(1,(now-t0)/dur),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;setFix(f0+(1-f0)*e);if(k<1&&baOn)baAnim=requestAnimationFrame(step)};baAnim=requestAnimationFrame(step)}
+  $('#vbaR').addEventListener('input',e=>{cancelAnimationFrame(baAnim);setFix(e.target.value/100)});
+  $('#vbaPlay').addEventListener('click',()=>{setFix(0);setTimeout(play,R?0:500)});
+  $('#vbaX').addEventListener('click',()=>beforeAfter(false));
   function scan(on,msg){const s=$('#vscan');s.textContent=msg||'Reading your VIN…';s.classList.toggle('on',on)}
   function reveal(){if(!ready)return;scanT=R?0:.9;select(null,false);tw={a0:az,a1:az+(R?0:Math.PI*1.25),e0:el,e1:.2,t0:performance.now(),dur:R?1:1600}}
   new IntersectionObserver(es=>{const was=visible;visible=es[0].isIntersecting;
     if(visible&&!r2){const go=()=>{try{setup()}catch(err){$('#vload')&&($('#vload').textContent='3D view isn’t available on this device.')}};if(GLTF)go();else viewerWaiters.push(go)}else if(visible&&!was&&ready){size2();last=performance.now();loop()}},{rootMargin:'200px'}).observe(box);
   addEventListener('resize',size2);
-  return{scan,reveal,pick(id){if(!ready||!PARTS.find(p=>p.id===id).anchors){VS.sel=id;renderSheet();renderQuote();return}select(id)}};
+  return{scan,reveal,beforeAfter(s){beforeAfter(s)},pick(id){if(!ready||!PARTS.find(p=>p.id===id).anchors){VS.sel=id;renderSheet();renderQuote();return}select(id)}};
 })();
 }

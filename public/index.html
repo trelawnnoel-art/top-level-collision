@@ -431,6 +431,30 @@ html[data-mode=light] .vmode{background:rgba(255,255,255,.9);border-color:rgba(0
 .seg3 label:has(input:checked){border-color:var(--red);background:rgba(209,22,43,.12)}
 .bagq.bad{border-color:var(--red)}
 .bagw{margin:10px 0 0;font-size:14px;background:rgba(209,22,43,.12);border-radius:10px;padding:10px 12px}.bagw a{color:var(--ink);font-weight:700}
+
+/* marked photos + before & after */
+.psrc{margin:12px 0 4px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+.psrc summary{cursor:pointer;font-weight:600;min-height:28px;display:flex;align-items:center}
+.psrc p{color:var(--muted);margin:8px 0}.psrc ul{list-style:none;padding:0;margin:8px 0;display:grid;gap:8px}
+.psrc li{display:grid;gap:2px}.psrc li span{color:var(--muted)}.psrc .srcs{color:var(--ink)}
+
+.snfigs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin:0 0 16px}
+.snfig{margin:0}.snfig figcaption{font-size:12px;color:var(--muted);margin-top:6px}
+.snimg{position:relative;border-radius:12px;overflow:hidden;background:var(--panel2)}.snimg img{display:block;width:100%;height:auto}
+.snbox{position:absolute;border:2px solid #e0a100;border-radius:8px;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
+.snbox.s1{border-color:#2f9e62}.snbox.s3{border-color:var(--red)}
+.snbox i{position:absolute;left:-2px;top:-24px;font-style:normal;font-size:12px;font-weight:800;color:#fff;background:#e0a100;border-radius:6px;padding:2px 7px}
+.snbox.s1 i{background:#2f9e62}.snbox.s3 i{background:var(--red)}
+.snnum{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;font-size:12px;font-weight:800;color:#fff;background:#e0a100;margin-right:8px;vertical-align:1px}
+.snnum.s1{background:#2f9e62}.snnum.s3{background:var(--red)}
+.vba{position:absolute;left:16px;right:16px;bottom:70px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;background:rgba(10,10,12,.82);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:12px 14px;z-index:4}
+.vba[hidden]{display:none}
+.vbal b{display:block;font-size:18px}.vbal small{color:var(--muted);font-size:12px}
+.vbar{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}.vbar input{flex:1;accent-color:var(--red);min-height:32px}
+.vbab{display:flex;gap:8px}
+.viewer.ba .hsl{display:none}
+html[data-mode=light] .vba{background:rgba(255,255,255,.92);border-color:rgba(0,0,0,.1)}
+@media(max-width:700px){.vba{grid-template-columns:1fr;gap:8px;bottom:64px}.vbab .btn{flex:1}}
 /* ---------- light mode ---------- */
 html[data-mode=light]{color-scheme:light;--bg:#f3f1ed;--panel:#ffffff;--panel2:#ebe9e4;--line:#d9d6d0;--ink:#151517;--muted:#5c5a55}
 html[data-mode=light] header{background:rgba(243,241,237,.82)}
@@ -595,7 +619,7 @@ html[data-mode=light].intro header{background:rgba(11,11,12,.72)}
           <div id="qList"><p class="empty">Nothing added yet.</p></div>
           <div class="qtot" id="qTot" hidden><span>Ballpark total</span><span id="qSum">$0</span></div>
           <fieldset class="bagq" id="qBag" hidden><legend>Did any airbags go off? <em>Required</em></legend><div class="seg3"><label><input type="radio" name="qbag" value="Yes">Yes</label><label><input type="radio" name="qbag" value="No">No</label><label><input type="radio" name="qbag" value="Not sure">Not sure</label></div><p class="bagw" hidden>Please don’t drive it. Airbags going off means the safety system needs checking. We tow 24/7: <a href="tel:+19294051111">929-405-1111</a></p><p class="err" id="qBagErr" hidden>Please answer this so the shop knows how serious it is.</p></fieldset>
-          <div class="acts" id="qActs" hidden><button class="btn red sm" id="qSend">Send to the shop</button><button class="btn out sm" id="qClear">Clear</button></div>
+          <div class="acts" id="qActs" hidden><button class="btn red sm" id="qSend">Send to the shop</button><button class="btn out sm" id="qBA">Before &amp; after</button><button class="btn out sm" id="qClear">Clear</button></div>
           <p class="fine">Prices are sample ranges for this preview. The shop sets the real price after seeing the car. On insurance claims you usually pay only your deductible.</p>
         </div>
       </div>
@@ -607,6 +631,7 @@ html[data-mode=light].intro header{background:rgba(11,11,12,.72)}
         <div class="vtop"><div class="vbadge"><b id="vbName">2021 Chevrolet Corvette Stingray</b><small id="vbSub">Sample · studio 3D model</small></div><span class="vhint">Drag to turn · tap a part</span></div>
         <div class="vmode" id="vmode" role="group" aria-label="View"><button type="button" data-m="out" aria-pressed="true">Outside</button><button type="button" data-m="in" aria-pressed="false">Inside</button></div>
         <div class="vscan" id="vscan">Reading your VIN…</div>
+        <div class="vba" id="vba" hidden><div class="vbal"><b id="vbaT">Before</b><small>Illustration of the damage you marked, not a photo</small></div><div class="vbar"><span>Before</span><input type="range" id="vbaR" min="0" max="100" value="0" aria-label="Slide from before to after the repair"><span>After</span></div><div class="vbab"><button type="button" class="btn red sm" id="vbaPlay">Repair it</button><button type="button" class="btn out sm" id="vbaX">Done</button></div></div>
         <div class="pchips" id="pchips"></div>
       </div>
     </div>

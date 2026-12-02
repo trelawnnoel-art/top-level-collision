@@ -7,7 +7,8 @@ const CONFIG={
   LOOKER_URL:'',     // Looker Studio "embed report" link for the owner dashboard
   FORM_ENDPOINT:'netlify',   // 'netlify' = Netlify Forms emails each request to the shop (set the email in Netlify > Forms > notifications). Or a Formspree address.
   AI_ENDPOINT:'/api/assess',   // photo damage check (turns on once ANTHROPIC_API_KEY is set in Netlify)
-  DATA_API:'/api'        // plate lookup, saved leads and lookup stats (Netlify functions). '' turns them off.
+  DATA_API:'/api',        // plate lookup, saved leads and lookup stats (Netlify functions). '' turns them off.
+  PARTS_SOURCES:[]      // where the shop really buys parts, shown in quotes. e.g. ['Honda and Toyota dealers in Queens (OEM)','LKQ (recycled and certified aftermarket)']
 };
 
 /* Each page's Google title (t) and description (d). */
