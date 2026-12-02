@@ -499,7 +499,14 @@ html[data-mode=light].intro header{background:rgba(11,11,12,.72)}
 /* thumb bar: call and estimate always one tap away on phones */
 .mbar{display:none}
 @media(max-width:760px){
-  .mbar{position:fixed;left:0;right:0;bottom:0;z-index:29;display:flex;gap:8px;padding:10px max(12px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));background:rgba(11,11,12,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid rgba(255,255,255,.07);transition:transform .3s}
+  .mbar{position:fixed;left:0;right:0;bottom:0;z-index:29;display:flex;gap:8px;padding:10px max(12px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));background:rgba(11,11,12,.97);border-top:1px solid rgba(255,255,255,.07);transition:transform .3s}
+  /* speed: no frosted-glass blur over the moving 3D car (phones redo the blur every frame); near-solid panels instead */
+  header,.card,.card.hero,.gpill,.vbadge,.hs span{backdrop-filter:none;-webkit-backdrop-filter:none}
+  header{background:rgba(11,11,12,.96)}
+  .card{background:rgba(14,14,16,.93)}.card.hero{background:rgba(14,14,16,.9)}
+  html[data-mode=light] header{background:rgba(243,241,237,.97)}
+  html[data-mode=light].intro header{background:rgba(11,11,12,.96)}
+  html[data-mode=light] .card,html[data-mode=light] .card.hero{background:rgba(255,255,255,.94)}
   .mbar .btn{flex:1 1 0;min-height:48px;padding:12px 10px;white-space:nowrap}
   .mbar .btn svg{width:18px;height:18px;flex:none}
   html.intro .mbar,body:has(:is(input,textarea,select):focus) .mbar{transform:translateY(110%)}
@@ -523,7 +530,7 @@ html[data-mode=light].intro header{background:rgba(11,11,12,.72)}
   .card.hero>p:not(.n){display:-webkit-box;-webkit-line-clamp:3;line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
   .card.hero .gpill{display:none}
 }
-html[data-mode=light] .mbar{background:rgba(243,241,237,.9);border-top-color:rgba(0,0,0,.08)}
+html[data-mode=light] .mbar{background:rgba(243,241,237,.97);border-top-color:rgba(0,0,0,.08)}
 /* 3D viewer: car name and Outside/Inside share the top row instead of overlapping */
 @media(max-width:600px){
   .vtop{top:12px;left:12px;right:12px}

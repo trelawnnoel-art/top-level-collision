@@ -50,8 +50,9 @@ $('#insQ').addEventListener('submit',e=>{e.preventDefault();const v=$('#insIn').
 
 /* phone: dock each story card just above the bottom of the screen, so the car stays in view above it */
 /* how far down the screen a story card sits on a phone: above the thumb bar, never under the header */
-const dockTop=c=>{const bar=$('.mbar'),bh=bar&&getComputedStyle(bar).display!=='none'?bar.offsetHeight:0;return Math.max(76,innerHeight-c.offsetHeight-14-bh)};
-{const dock=()=>{const ph=innerWidth<=760;$$('#story .card').forEach(c=>{if(ph)c.style.setProperty('--dock',dockTop(c)+'px');else c.style.removeProperty('--dock')})};
+/* uses the studio's height (100svh), which stays put while the phone's address bar slides in and out */
+const dockTop=c=>{const bar=$('.mbar'),bh=bar&&getComputedStyle(bar).display!=='none'?bar.offsetHeight:0,vh=($('#stick')||{}).clientHeight||innerHeight;return Math.max(76,vh-c.offsetHeight-14-bh)};
+{const dock=()=>{const ph=innerWidth<=760;$$('#story .card').forEach(c=>{if(ph){const v=dockTop(c)+'px';if(c.style.getPropertyValue('--dock')!==v)c.style.setProperty('--dock',v)}else c.style.removeProperty('--dock')})};
   addEventListener('resize',dock);addEventListener('load',dock);if(document.fonts)document.fonts.ready.then(dock);dock();}
 
 /* light / dark switch */
@@ -319,7 +320,7 @@ function tunePaint(m){if(!m)return;m.metalness=.55;m.roughness=.32;if('clearcoat
 function makeRenderer(canvas){
   const r=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'});
   r.outputEncoding=THREE.sRGBEncoding;r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.0;r.physicallyCorrectLights=true;
-  r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;return r;
+  r.shadowMap.enabled=true;r.shadowMap.type=SMALL?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;return r; /* phones: cheaper shadow filter */
 }
 const ReflectShader={
   uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null},uRadius:{value:6},uStrength:{value:.32}},
@@ -448,7 +449,8 @@ function wheelsOf(c){const w=[];c.traverse(o=>{if(/^Wheel(Front|Rear)[LR]$/.test
 const roll=(ws,dist)=>{const r=len*.075;ws.forEach(o=>o.rotateOnWorldAxis(side,-dist/r))};
 const sm=t=>t*t*(3-2*t),lr=(a,b,t)=>a+(b-a)*t;
 let W=0,H=0,vis=true,t0=performance.now(),cur={...K[0]};
-function size(){W=cv.clientWidth;H=cv.clientHeight;renderer.setSize(W,H,false);cam.aspect=W/H;
+/* only rebuild the canvas when its size really changes (phones fire resize on every address-bar slide) */
+function size(){const w=cv.clientWidth,h=cv.clientHeight;if(w!==W||h!==H){W=w;H=h;renderer.setSize(W,H,false)}cam.aspect=W/H;
   /* phone: centre the car in the open space between the header and the docked hero card */
   const wide=W>760,hc=$('#story .card.hero'),hdr=$('header').getBoundingClientRect().bottom;
   const oy=wide?0:hc?Math.min(H*.34,Math.max(H*.12,H/2-(hdr+dockTop(hc))/2)):H*.2;
@@ -461,9 +463,14 @@ function carRect(off){ /* the car's box on screen, for the crash */
   pv.copy(ctr).addScaledVector(fwd,len*.5).add(off).project(cam);
   return{x0,y0,x1,y1,fx:cr.left+(pv.x+1)/2*cr.width,fy:cr.top+(1-pv.y)/2*cr.height};
 }
+let lastP=-1,lastR=0;
 function frame(now){
   if(car){
-    const p=prog(),i=Math.min(K.length-2,Math.floor(p)),f=sm(Math.min(1,p-i)),A=K[i],B=K[i+1];
+    const p=prog();
+    /* phones: while the page sits still, the slow idle sway draws at 30 fps instead of 60, which saves battery and heat */
+    if(SMALL&&p===lastP&&!Intro.on&&now-tLoad>2600&&now-lastR<30){if(vis)requestAnimationFrame(frame);return}
+    lastP=p;lastR=now;
+    const i=Math.min(K.length-2,Math.floor(p)),f=sm(Math.min(1,p-i)),A=K[i],B=K[i+1];
     for(const k in A)cur[k]=lr(A[k],B[k],f);
     rail.forEach((r,j)=>r.classList.toggle('on',Math.round(p)===j));
     const spin=R||Intro.on?0:Math.max(0,1-p)*Math.sin((now-t0)/5200)*.35;
@@ -991,7 +998,7 @@ const View=(()=>{
     hsl.innerHTML=PARTS.filter(p=>p.anchors&&p.anchors.length).map(p=>`<button class="hs hid" data-id="${p.id}" aria-label="${esc(p.name)}"><i></i><span>${esc(p.short||p.name)}</span></button>`).join('');
     $('#vload').remove();ready=true;size2();idle=true;loop();reveal();
   }
-  function size2(){if(!r2)return;const w=box.clientWidth,h=box.clientHeight;r2.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();dist=len*(cam.aspect<1.4?1.95:2.25)*Math.max(1,1.15/cam.aspect)*(inside?.82:1);dirty=true}
+  function size2(){if(!r2)return;const w=box.clientWidth,h=box.clientHeight;if(w!==size2.w||h!==size2.h){size2.w=w;size2.h=h;r2.setSize(w,h,false)}cam.aspect=w/h;cam.updateProjectionMatrix();dist=len*(cam.aspect<1.4?1.95:2.25)*Math.max(1,1.15/cam.aspect)*(inside?.82:1);dirty=true}
   /* Inside: the body turns see-through so the cabin shows, and the camera looks down into it */
   function setMode(on,fly=true){if(on===inside||!ready)return;inside=on;
     meshes.forEach(o=>{const m=o.material,op=o.userData.op;if(!op)return;if(on){m.transparent=true;m.opacity=/Glass|Window/i.test(m.name)?.03:.06;m.depthWrite=false}else{m.transparent=op.t;m.opacity=op.o;m.depthWrite=op.d}m.needsUpdate=true});
