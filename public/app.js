@@ -215,7 +215,17 @@ const Intro=(()=>{
     ti.style.transition=ov.style.transition='none';
     ti.classList.remove('shine');sub.classList.remove('on');ov.classList.remove('out');ov.style.display='';ti.style.opacity='';ti.style.transform='none';
     prog.style.display='';layout();void ti.offsetWidth;ti.style.transition=ov.style.transition='';
+    /* first visit: the title's font may still be downloading. Its stand-in font is a different size, so the letters
+       would jump when it swaps and the car would hit where they used to be. Keep them hidden until the real font is in
+       (8 s at most; the much bigger car download nearly always takes longer anyway), measure, then drop them in. A replay has the font already and starts straight away. */
+    const f=getComputedStyle(els[0]||ti),spec=f.fontWeight+' '+f.fontSize+' '+f.fontFamily;
+    let need=false;try{need=!!document.fonts&&(document.fonts.status==='loading'||!document.fonts.check(spec))}catch(e){}
+    if(need){L.forEach(l=>l.st='hold');const myL=L;
+      Promise.race([document.fonts.load(spec).catch(()=>{}),new Promise(r=>setTimeout(r,8000))]).then(()=>{
+        if(!on||L!==myL)return;layout();const t=performance.now();L.forEach(l=>{if(l.st==='hold'){l.st='in';l.t0=t+l.i*42}})})}
   }
+  /* resolves once every letter has landed, so the drive never starts over a half-built title */
+  const lettersIn=()=>new Promise(res=>{const chk=()=>{if(!on||L.every(l=>l.st!=='hold'&&l.st!=='in'))res();else requestAnimationFrame(chk)};chk()});
   const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
   function spark(x,y,n,spd,kind){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=spd*(.3+Math.random());P.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-(kind==='weld'?60:180),life:1,dec:kind==='weld'?1.6+Math.random()*1.4:.7+Math.random()*.9,kind:kind||'spark',w:1+Math.random()*1.6,c:kind==='debris'?(Math.random()<.6?'#5e0a12':'#c9c9c9'):null,rot:Math.random()*6,vr:(Math.random()-.5)*14})}}
   function knock(l,vx,vy,strong){
@@ -295,7 +305,10 @@ const Intro=(()=>{
   $('#iskip').addEventListener('click',()=>skip());
   $('#isound').addEventListener('click',()=>SFX.enable(!SFX.on));SFX.paint();
   addEventListener('resize',()=>{if(on)layout()});
-  return{start,ready,hit,crash,skip,get on(){return on},get phase(){return phase},progress(p){prog.querySelector('b').style.setProperty('--p',p+'%')}};
+  /* first visit: the title shows in a stand-in font until the real one downloads, and the letters move when it swaps,
+     so measure again once it's in (otherwise the car hits letters where they used to be) */
+  if(document.fonts){document.fonts.ready.then(()=>{if(on)layout()});document.fonts.addEventListener&&document.fonts.addEventListener('loadingdone',()=>{if(on)layout()})}
+  return{start,ready,lettersIn,hit,crash,skip,get on(){return on},get phase(){return phase},progress(p){prog.querySelector('b').style.setProperty('--p',p+'%')}};
 })();
 
 /* ============================================================
@@ -441,7 +454,8 @@ const onLoad=g=>{
     renderer.setScissorTest(true);renderer.setScissor(0,0,1,1);renderer.render(scene,cam);renderer.setScissorTest(false)}catch(e){renderer.setScissorTest(false)}
   mainWheels=wheelsOf(car);tLoad=performance.now();
   load.classList.add('done');size();
-  if(Intro.on)setTimeout(()=>{if(Intro.ready())driveStart=performance.now()},Math.max(0,1100-(performance.now()-bootT)));
+  /* the drive starts once the title's letters have all landed in their real font, so nothing shifts under the car */
+  if(Intro.on)setTimeout(()=>Intro.lettersIn().then(()=>requestAnimationFrame(()=>{size();if(Intro.ready())driveStart=performance.now()})),Math.max(0,1100-(performance.now()-bootT)));
   viewerWaiters.splice(0).forEach(f=>f());
 };
 const bootT=performance.now();
